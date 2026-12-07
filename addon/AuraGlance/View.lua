@@ -13,7 +13,8 @@ local maxCompactIconSize = 14
 local partyBarGap = 5
 local durationFontSize = 6
 local durationHeight, buffCellWidth = 9, 21
-local compactBuffGap = 2
+local compactBuffGap = 1
+local compactBottomGap = 3
 local timedIcons = {}
 local durationTicker
 
@@ -405,7 +406,7 @@ function View.Render(state, unit, options)
             View.Clear(state)
             return
         end
-        local offset = margin + powerHeight
+        local offset = compactBottomGap + powerHeight
         row.left, row.width = left + margin, width - 2 * margin
         row.bottom, row.dy = bottom + offset, offset
         buffSize = math.min(buffSize, maxCompactIconSize)

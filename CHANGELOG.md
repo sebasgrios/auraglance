@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.17 candidate
+## Unreleased · 0.1.18 candidate
+
+- Raise compact aura rows by one UI unit and leave one unit between adjacent buffs.
+
+## 0.1.17 candidate
 
 - Set the gap between compact buffs to 2 UI units.
 

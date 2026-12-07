@@ -6,7 +6,7 @@ Icons use Blizzard textures, stack counts, cooldowns and tooltips. The vertical 
 
 ## Install the candidate
 
-Extract `AuraGlance-v0.1.17.zip` so that `AuraGlance/AuraGlance.toc` is directly beneath the Forever client's `Interface/AddOns/` directory. Enable AuraGlance in the AddOns list and log in or reload the UI.
+Extract `AuraGlance-v0.1.18.zip` so that `AuraGlance/AuraGlance.toc` is directly beneath the Forever client's `Interface/AddOns/` directory. Enable AuraGlance in the AddOns list and log in or reload the UI.
 
 Build target `16001` is based on historical Forever client evidence. The pinned **1.60.1 (71309)** UI sources support the integration points. Installation, protected actions and visual behavior still require a game session for this candidate. See the [client evidence](docs/FOREVER_FEASIBILITY.md).
 
