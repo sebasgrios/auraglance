@@ -8,9 +8,10 @@ local scratchAuras = {}
 local margin = 2
 local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
-local maxIconSize = 20
-local durationFontSize = 8
-local durationHeight, durationWidth = 10, 22
+local maxIconSize = 18
+local partyBarGap = 4
+local durationFontSize = 7
+local durationHeight, durationWidth = 9, 22
 local timedIcons = {}
 local durationTicker
 
@@ -331,7 +332,7 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
         end
     end
     local belowLeft = barLeft or row.frameLeft + 44
-    local belowTop = (barBottom or bottom) - margin
+    local belowTop = (barBottom or bottom) - partyBarGap
     local fitsBelow = Auras.IsReadable(nextTop) and (not nextTop
         or belowTop - row.size - labelHeight >= nextTop * nextFrame:GetEffectiveScale() / scale)
 

@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.6 candidate
+## Unreleased · 0.1.7 candidate
+
+- Add space below the party status bars and reduce icon and timer text size.
+
+## 0.1.6 candidate
 
 - Anchor the party aura row beneath the status bars and let it extend past the right edge of the frame.
 
