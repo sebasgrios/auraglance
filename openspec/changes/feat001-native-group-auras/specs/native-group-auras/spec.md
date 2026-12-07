@@ -12,7 +12,7 @@ The addon SHALL render readable active buff icons on visible native party member
 #### Scenario: Party spacing is constrained
 
 - **WHEN** there is limited vertical space below a portrait
-- **THEN** the row uses the side of the portrait and retains the native player aura size
+- **THEN** the row uses the side of the portrait and retains the compact icon size
 
 ### Requirement: Personal raid dispels
 

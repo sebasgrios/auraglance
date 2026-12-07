@@ -33,7 +33,8 @@ function frame:SetMouseClickEnabled(enabled) self.clicks = enabled end
 function frame:SetMouseMotionEnabled(enabled) self.motion = enabled end
 function frame:SetReverse(reverse) self.reverse = reverse end
 function frame:SetHideCountdownNumbers(hidden) self.hideNumbers = hidden end
-function frame:GetFont() return "native-font" end
+function frame:GetFont() return "native-font", 10, "" end
+function frame:SetFont(face, size, flags) self.font = { face, size, flags } end
 function frame:SetTextColor(...) self.textColor = { ... } end
 function frame:Clear() self.cooldownArgs = nil end
 function frame:SetCooldown(...) self.cooldownArgs = { ... } end
@@ -268,9 +269,9 @@ auras.party2 = { buffs = { aura(9) } }
 fire("GROUP_ROSTER_UPDATE")
 flush()
 local firstIcons = icons(first, false)
-assert(#firstIcons == 3 and #icons(second, false) == 1)
+assert(#firstIcons == 5 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
-assert(firstIcon:GetHeight() == 30 and firstIcons[2].point[4] - firstIcon.point[4] == 32)
+assert(firstIcon:GetHeight() == 20 and firstIcons[2].point[4] - firstIcon.point[4] == 22)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
 assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
@@ -281,10 +282,10 @@ auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
-assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 32)
+assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 24)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
-assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.textColor[2] == 0.82)
+assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 8 and label.textColor[2] == 0.82)
 assert(label.point[1] == "TOP" and label.point[2] == firstIcon and label.point[3] == "BOTTOM")
 assert(label.point[4] == 0 and label.point[5] == 0)
 assert(numericIcons[2].durationLabel.text == "60 m" and numericIcons[3].durationLabel.text == "2 h")
@@ -312,7 +313,7 @@ fire("UNIT_AURA", "party1")
 assert(#timers == 1)
 flush()
 assertAllReads("party1", true)
-assert(#reads == 3)
+assert(#reads == 5)
 assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
 
 auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
@@ -325,19 +326,28 @@ auras.party2 = nil
 second:Hide()
 fire("GROUP_ROSTER_UPDATE")
 flush()
-assert(firstIcon:GetHeight() == 30 and #icons(second, false) == 0)
-assert(firstIcon.point[4] == 48 and firstIcon.point[5] == -63)
+assert(firstIcon:GetHeight() == 20 and #icons(second, false) == 0)
+assert(firstIcon.point[4] == 0 and firstIcon.point[5] == -55)
 first.AuraFrameContainer = CreateFrame("Frame", nil, first)
 first.AuraFrameContainer.rect = { 72, 210, 0, 0 }
 PartyFrame:Layout()
 flush()
-assert(firstIcon.point[4] == 52 and firstIcon.point[5] == -63)
+assert(firstIcon.point[4] == 0 and firstIcon.point[5] == -55)
+auras.party1.buffs = buffList(8)
+controls.numericIndicator:SetValue(true)
+flush()
+local belowIcons = icons(first, false)
+assert(#belowIcons == 5 and belowIcons[1].point[4] == 0 and belowIcons[1].point[5] == -55)
+assert(belowIcons[5].point[4] == 96)
+controls.numericIndicator:SetValue(false)
+auras.party1.buffs = { aura(8) }
+flush()
 second:Show()
 auras.party2 = { buffs = { aura(9) } }
 first.scale, second.scale = 0.8, 0.8
 fire("UI_SCALE_CHANGED")
 flush()
-assert(firstIcon:GetHeight() * first:GetEffectiveScale() == 30 and #icons(second, false) == 1)
+assert(firstIcon:GetHeight() == 20 and #icons(second, false) == 1)
 PartyFrame.spacing = 26
 PartyFrame:Layout()
 flush()
@@ -367,7 +377,7 @@ local dispels = icons(raidOne, true)
 local buffs = icons(raidOne, false)
 assert(#dispels == 1 and dispels[1].auraID == 11 and #icons(raidTwo, true) == 0)
 assert(#buffs > 1 and buffs[1].point[1] == "TOPRIGHT" and buffs[1].point[4] > buffs[2].point[4])
-assert(dispels[1].point[1] == "BOTTOMRIGHT" and dispels[1]:GetHeight() == 27)
+assert(dispels[1].point[1] == "BOTTOMRIGHT" and dispels[1]:GetHeight() == 20)
 controls.numericIndicator:SetValue(true)
 flush()
 assert(dispels[1].durationLabel:IsVisible() and not dispels[1].cooldown:IsVisible())

@@ -8,11 +8,9 @@ local scratchAuras = {}
 local margin = 2
 local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
-local _, durationFontSize
-if GameFontNormalSmall then
-    _, durationFontSize = GameFontNormalSmall:GetFont()
-end
-local durationHeight, durationWidth = math.ceil(durationFontSize or 10) + 2, 28
+local maxIconSize = 20
+local durationFontSize = 8
+local durationHeight, durationWidth = 10, 22
 local timedIcons = {}
 local durationTicker
 
@@ -69,6 +67,10 @@ end
 local function showDurationLabel(icon, expiration, rate)
     if not icon.durationLabel then
         local label = icon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        local face, _, flags = label:GetFont()
+        if face then
+            label:SetFont(face, durationFontSize, flags)
+        end
         label:SetPoint("TOP", icon, "BOTTOM", 0, 0)
         icon.durationLabel = label
     end
@@ -270,7 +272,7 @@ local function nativeAuraMetrics(native, scale)
     end
     local padding = container and container.iconPadding or maxIconGap
     -- The player aura grid may reserve extra room for its own duration labels.
-    return size, math.min(maxIconGap, math.max(0, padding * containerScale / scale))
+    return math.min(size, maxIconSize), math.min(maxIconGap, math.max(0, padding * containerScale / scale))
 end
 
 -- Collect only as many auras as fit into unoccupied cells.
@@ -286,7 +288,7 @@ local function placeRow(state, unit, row)
     local count = 0
 
     for column = 0, math.floor((row.width - cellWidth) / step) do
-        local x = row.party and row.left + side + column * step
+        local x = row.party and row.left + column * step
             or row.left + row.width - size - side - column * step
         local right = x + size
         if not isBlocked(state, x, row.bottom, right, row.bottom + size)
@@ -317,18 +319,12 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
     local nextTop = nextFrame and nextFrame:IsVisible() and nextFrame:GetTop()
     local labelHeight = row.numeric and durationHeight or 0
     local fitsBelow = Auras.IsReadable(nextTop) and (not nextTop
-        or bottom - gap - row.size - labelHeight >= nextTop * nextFrame:GetEffectiveScale() / scale)
-    local container = frame.AuraFrameContainer
-    local nativeLeft = container and container:GetLeft()
-    local inset = Auras.IsReadable(nativeLeft) and nativeLeft
-        and math.max(0, nativeLeft * container:GetEffectiveScale() / scale - row.frameLeft) or 48
+        or bottom - margin - row.size - labelHeight >= nextTop * nextFrame:GetEffectiveScale() / scale)
 
     local cellWidth = row.numeric and math.max(row.size, durationWidth) or row.size
     row.party = true
-    if fitsBelow and bottom >= gap + row.size + labelHeight and row.width - inset >= cellWidth then
-        row.left = row.frameLeft + inset
-        row.width = row.frameRight - row.left
-        row.dy = -height - gap
+    if fitsBelow and bottom >= margin + row.size + labelHeight and row.width >= cellWidth then
+        row.dy = -height - margin
     else
         -- The stock member gap can be narrower than a single full-size icon.
         row.left = row.frameRight + gap
