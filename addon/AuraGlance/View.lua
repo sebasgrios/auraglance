@@ -289,13 +289,13 @@ local function placeRow(state, unit, row)
     local count = 0
 
     for column = 0, math.floor((row.width - cellWidth) / step) do
-        local x = row.party and row.left + column * step
+        local x = not row.harmful and row.left + column * step
             or row.left + row.width - size - side - column * step
         local right = x + size
         if not isBlocked(state, x, row.bottom, right, row.bottom + size)
             and (not row.numeric or not isBlocked(state, x - side, row.bottom - labelHeight, right + side, row.bottom)) then
             count = count + 1
-            state.slots[count] = row.party and x - row.frameLeft or right - row.frameRight
+            state.slots[count] = not row.harmful and x - row.frameLeft or right - row.frameRight
         end
     end
 
@@ -303,7 +303,7 @@ local function placeRow(state, unit, row)
     local filter = harmful and Auras.PersonalDispels or Auras.Helpful
     count = Auras.Collect(unit, filter, count, scratchAuras)
     local icons = harmful and state.debuffs or state.buffs
-    local anchor = row.party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "TOPRIGHT"
+    local anchor = row.party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "BOTTOMLEFT"
     for index = 1, count do
         showIcon(state.root, icons, index, unit, scratchAuras[index], size, anchor, state.slots[index], row.dy,
             harmful, row.numeric)
@@ -372,7 +372,6 @@ function View.Render(state, unit, options)
 
     local scale = frame:GetEffectiveScale()
     local numeric = state.kind == "party" and options.numericIndicator and C_Timer.NewTicker and GetTime
-    local labelHeight = numeric and durationHeight or 0
     local buffCount, debuffCount = 0, 0
     state.blockerCount, state.blockedGeometry = 0, false
     local row = state.row or {}
@@ -401,41 +400,23 @@ function View.Render(state, unit, options)
             View.Clear(state)
             return
         end
-        local offset = margin + powerHeight + labelHeight
+        local offset = margin + powerHeight
         row.left, row.width = left + margin, width - 2 * margin
-        local debuffSize = 0
+        row.bottom, row.dy = bottom + offset, offset
         if options.raidDispels then
-            local debuffSpacing
-            debuffSize, debuffSpacing = nativeAuraMetrics(DebuffFrame, scale)
-            if state.kind == "compactParty" and options.raidBuffs then
-                local sharedSize = math.floor((height - offset - 2 * margin) / 2)
-                if sharedSize >= 10 then
-                    buffSize = math.min(buffSize, sharedSize)
-                    debuffSize = math.min(debuffSize, sharedSize)
-                end
-            end
+            local debuffSize, debuffSpacing = nativeAuraMetrics(DebuffFrame, scale)
             if debuffSize + offset + margin <= height then
                 row.harmful, row.size, row.spacing = true, debuffSize, debuffSpacing
-                row.bottom, row.dy = bottom + offset, offset
                 debuffCount = placeRow(state, unit, row)
-            end
-        end
-        local occupied = debuffCount > 0 and debuffSize + labelHeight + margin or 0
-        if options.raidBuffs and buffSize + offset + margin + occupied <= height then
-            row.harmful, row.size, row.spacing = false, buffSize, 0
-            row.bottom, row.dy = bottom + height - margin - buffSize, -margin
-            buffCount = placeRow(state, unit, row)
-            if buffCount == 0 and state.kind == "compactParty" and frame.name and frame.name:IsVisible() then
-                local nameBottom = frame.name:GetBottom()
-                if Auras.IsReadable(nameBottom) and nameBottom then
-                    local nameBottomInFrame = nameBottom * frame.name:GetEffectiveScale() / scale
-                    local rowTop = nameBottomInFrame - margin
-                    if rowTop < row.bottom + buffSize and rowTop - buffSize >= bottom + offset + occupied then
-                        row.bottom, row.dy = rowTop - buffSize, rowTop - bottom - height
-                        buffCount = placeRow(state, unit, row)
-                    end
+                if debuffCount > 0 then
+                    -- Reserve through the left edge of the last visible dispel icon.
+                    row.width = row.frameRight + state.slots[debuffCount] - debuffSize - margin - row.left
                 end
             end
+        end
+        if options.raidBuffs and buffSize + offset + margin <= height then
+            row.harmful, row.size, row.spacing = false, buffSize, 0
+            buffCount = placeRow(state, unit, row)
         end
     end
     hideFrom(state.buffs, buffCount + 1, state.visibleBuffs)

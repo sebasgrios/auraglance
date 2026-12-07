@@ -16,7 +16,7 @@ The addon SHALL render readable active buff icons on visible native party member
 
 ### Requirement: Personal raid dispels
 
-The addon SHALL display raid buffs at the upper right and harmful auras eligible for dispel by the current character at the lower right, within available slots.
+The addon SHALL display raid buffs at the lower left and harmful auras eligible for dispel by the current character at the lower right, within available slots.
 
 #### Scenario: Different dispel capabilities
 
@@ -26,7 +26,7 @@ The addon SHALL display raid buffs at the upper right and harmful auras eligible
 #### Scenario: Compact frame cannot fit both rows
 
 - **WHEN** visible buffs and eligible debuffs compete for the same space
-- **THEN** the available lower row is allocated to eligible debuffs first
+- **THEN** eligible debuffs reserve their space first, and buffs use the available space to their left
 
 ### Requirement: Native settings and lifecycle
 

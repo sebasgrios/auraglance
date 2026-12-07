@@ -383,9 +383,9 @@ fire("GROUP_ROSTER_UPDATE")
 flush()
 local compactBuff, compactDispel = icons(compact, false)[1], icons(compact, true)[1]
 assert(compactBuff and compactDispel and compactDispel.auraID == 21)
-assert(compactBuff.point[1] == "TOPRIGHT" and compactDispel.point[1] == "BOTTOMRIGHT")
+assert(compactBuff.point[1] == "BOTTOMLEFT" and compactDispel.point[1] == "BOTTOMRIGHT")
 assert(compactBuff.cooldown:IsVisible() and compactDispel.cooldown:IsVisible() and not compactBuff.durationLabel)
-assert(compactBuff:GetHeight() + compactDispel:GetHeight() <= compact:GetHeight())
+assert(compactBuff.point[5] == compactDispel.point[5])
 knownDispels = { Magic = true }
 fire("SPELLS_CHANGED")
 flush()
@@ -403,7 +403,7 @@ compact.name.rect = { 0, 27, 96, 9 }
 compact.name.stringWidth, compact.name.justify = 96, "LEFT"
 fire("UNIT_NAME_UPDATE", "player")
 flush()
-assert(#icons(compact, false) == 1 and icons(compact, false)[1].point[5] == -11)
+assert(#icons(compact, false) == 1 and icons(compact, false)[1].point[5] == 2)
 controls.raidDispels:SetValue(true)
 controls.numericIndicator:SetValue(false)
 controls.partyBuffs:SetValue(true)
@@ -422,13 +422,13 @@ flush()
 local dispels = icons(raidOne, true)
 local buffs = icons(raidOne, false)
 assert(#dispels == 1 and dispels[1].auraID == 11 and #icons(raidTwo, true) == 0)
-assert(#buffs > 1 and buffs[1].point[1] == "TOPRIGHT" and buffs[1].point[4] > buffs[2].point[4])
+assert(#buffs > 1 and buffs[1].point[1] == "BOTTOMLEFT" and buffs[1].point[4] < buffs[2].point[4])
 assert(dispels[1].point[1] == "BOTTOMRIGHT" and dispels[1]:GetHeight() == 18)
 controls.numericIndicator:SetValue(true)
 flush()
 assert(not ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
 assert(not buffs[1].durationLabel and buffs[1].cooldown:IsVisible())
-assert(dispels[1].point[5] >= 2 and buffs[1].point[5] == -2)
+assert(dispels[1].point[5] >= 2 and buffs[1].point[5] == dispels[1].point[5])
 controls.numericIndicator:SetValue(false)
 flush()
 assert(not ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
@@ -440,7 +440,12 @@ fire("SPELLS_CHANGED")
 flush()
 assert(#icons(raidOne, true) == 3 and #icons(raidTwo, true) == 1)
 
-raidOne.rect[4] = 40
+local expandedDispels, expandedBuffs = icons(raidOne, true), icons(raidOne, false)
+assert(expandedDispels[1].point[4] > expandedDispels[2].point[4])
+local lastBuff = expandedBuffs[#expandedBuffs]
+local lastDispel = expandedDispels[#expandedDispels]
+assert(lastBuff.point[4] + lastBuff:GetWidth() < raidOne:GetWidth() + lastDispel.point[4] - lastDispel:GetWidth())
+raidOne.rect[3], raidOne.rect[4] = 72, 40
 raidOne.scripts.OnSizeChanged(raidOne)
 flush()
 assert(#icons(raidOne, true) == 3 and #icons(raidOne, false) == 0)
@@ -451,7 +456,7 @@ assert(#icons(raidOne, true) == 0 and #icons(raidOne, false) > 0)
 
 -- Native occupied text prevents rendering on top of it.
 raidTwo.name = CreateFrame("FontString", nil, raidTwo)
-raidTwo.name.rect = { 2, 25, 92, 12 }
+raidTwo.name.rect = { 2, 2, 92, 12 }
 raidTwo.name.stringWidth, raidTwo.name.justify = 92, "LEFT"
 fire("UNIT_NAME_UPDATE", "raid2")
 flush()

@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.12 candidate
+## Unreleased · 0.1.13 candidate
+
+- Anchor raid buffs at the lower left and dispellable debuffs at the lower right, filling toward the center.
+
+## 0.1.12 candidate
 
 - Apply Raid settings to raid-style party frames and fit buffs and eligible debuffs inside compact member frames.
 
