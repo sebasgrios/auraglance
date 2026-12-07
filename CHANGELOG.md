@@ -1,0 +1,82 @@
+# Changelog
+
+## Unreleased · 0.1.18 candidate
+
+- Raise compact aura rows by one UI unit and leave one unit between adjacent buffs.
+
+## 0.1.17 candidate
+
+- Set the gap between compact buffs to 2 UI units.
+
+## 0.1.16 candidate
+
+- Use 14-unit compact aura icons with a 3-unit gap between compact buffs.
+
+## 0.1.15 candidate
+
+- Reduce compact aura icons to 16 UI units and keep their bottom corners independent of health text.
+
+## 0.1.14 candidate
+
+- Rediscover raid-style party frames on layout changes and leave room for their central health text.
+
+## 0.1.13 candidate
+
+- Anchor raid buffs at the lower left and dispellable debuffs at the lower right, filling toward the center.
+
+## 0.1.12 candidate
+
+- Apply Raid settings to raid-style party frames and fit buffs and eligible debuffs inside compact member frames.
+
+## 0.1.11 candidate
+
+- Rename the duration display option to Remaining time and use the same buff spacing in both modes.
+- Group settings under Party and Raid. Numeric timers apply only to Party.
+
+## 0.1.10 candidate
+
+- Reduce the gap between buffs with numeric timers by one UI unit.
+
+## 0.1.9 candidate
+
+- Increase duration text to 6 UI units, reduce horizontal buff spacing and increase the gap below the party bars.
+
+## 0.1.8 candidate
+
+- Reduce the duration text from 7 to 5 UI units.
+
+## 0.1.7 candidate
+
+- Add space below the party status bars and reduce icon and timer text size.
+
+## 0.1.6 candidate
+
+- Anchor the party aura row beneath the status bars and let it extend past the right edge of the frame.
+
+## 0.1.5 candidate
+
+- Reduce icon and timer text size and use the full width beneath party frames, starting at the left edge.
+
+## 0.1.4 candidate
+
+- Limit the gap between adjacent aura icons to keep rows compact.
+
+## 0.1.3 candidate
+
+- Use the native aura duration font, colors and abbreviations below each icon.
+
+## 0.1.2 candidate
+
+- Match the native player aura size and respect the party frame gap.
+- Keep activation, visibility and the indicator mode in the options, with automatic Spanish and English labels.
+
+## 0.1.1 candidate
+
+- Add the Indicador checkbox for durations centered below icons or a circular cooldown inside each icon.
+- Reserve space for duration labels and hide the native cooldown's overlaid numbers.
+
+## 0.1.0 candidate
+
+- Show native buff icons on standard and compact party frames.
+- Add raid buff and personal-dispel rows with space priority for dispel indicators.
+- Add native configuration, Lua 5.1 fixtures and a repeatable installable ZIP.

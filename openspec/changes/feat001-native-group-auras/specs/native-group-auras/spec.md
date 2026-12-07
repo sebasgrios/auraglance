@@ -1,0 +1,50 @@
+## ADDED Requirements
+
+### Requirement: Party buff indicators
+
+The addon SHALL render readable active buff icons on visible native party member frames and size the display within available space.
+
+#### Scenario: Standard party buff changes
+
+- **WHEN** a native party member gains a readable buff with multiple applications
+- **THEN** the row below its portrait shows the native icon and count, with remaining duration and the native tooltip when the fields are available
+
+#### Scenario: Party spacing is constrained
+
+- **WHEN** there is limited vertical space below a portrait
+- **THEN** the row uses the side of the portrait and retains the compact icon size
+
+### Requirement: Personal raid dispels
+
+The addon SHALL display raid buffs at the lower left and harmful auras eligible for dispel by the current character at the lower right, within available slots.
+
+#### Scenario: Different dispel capabilities
+
+- **WHEN** the current character can dispel Poison and a raid member has a dispellable Poison and an unavailable Magic effect
+- **THEN** the personal dispel row displays the Poison effect and excludes the Magic effect
+
+#### Scenario: Compact frame cannot fit both rows
+
+- **WHEN** visible buffs and eligible debuffs compete for the same space
+- **THEN** eligible debuffs reserve their space first, and buffs use the available space to their left
+
+### Requirement: Native settings and lifecycle
+
+The addon SHALL support its activation, visibility and indicator settings through Blizzard's addon settings and clear stale visuals on native frame reuse or loss of readable data.
+
+#### Scenario: Disable and re-enable
+
+- **WHEN** the user disables the addon and then re-enables it
+- **THEN** the addon clears its overlays and repopulates visible member frames using the saved visibility options
+
+#### Scenario: Choose the duration indicator
+
+- **WHEN** the user checks Remaining time in the Party settings
+- **THEN** readable remaining durations appear centered below party icons in hours, minutes or seconds
+- **AND** clearing the checkbox switches timed icons to the circular cooldown and preserves buff spacing
+- **AND** raid icons remain inside the member frame and use circular cooldowns
+
+#### Scenario: An aura update arrives for one raid member
+
+- **WHEN** the client signals an aura change for one visible raid member
+- **THEN** the addon refreshes that unit's active bindings without querying the other raid members

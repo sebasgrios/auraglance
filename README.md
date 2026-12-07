@@ -1,0 +1,37 @@
+# AuraGlance
+
+<p align="center">
+  <img src="docs/images/auraglance-cover.png" alt="AuraGlance in WoW Forever. Four buff icons appear below a party member's health and resource bars, with remaining times below timed buffs.">
+</p>
+
+**See buffs and dispellable debuffs at a glance in World of Warcraft: Forever.** AuraGlance adds aura icons and cooldowns to the game's party and raid frames.
+
+## At a glance
+
+| Where | What you see |
+| --- | --- |
+| **Party frames** | Buff icons below each member's bars, with stack counts and game tooltips. Enable **Remaining time** for hours, minutes or seconds below each timed buff. The circular cooldown is the default. |
+| **Raid and raid-style party frames** | Buffs start at the lower left. Debuffs your character can dispel start at the lower right. Both use a circular cooldown and fill toward the center. |
+| **Settings → AddOns → AuraGlance** | General activation and separate **Party** and **Raid** options. The panel follows the game's language for Spanish and English, with English as the fallback. |
+
+If there is too little space below a party member, the row can move beside the frame. In compact frames, dispellable debuffs get the available space first.
+
+## Install
+
+1. Extract the `AuraGlance` folder from `AuraGlance-v0.1.18.zip` into Forever's `Interface/AddOns/` directory.
+2. Restart the game and enable **AuraGlance** in the AddOns list.
+3. Join a party or raid. Use the **Party** and **Raid** panels to choose which effects to display.
+
+AuraGlance requires no other addons. To build the ZIP, run `python3 scripts/package_addon.py` from the repository root. The archive is written to `dist/`.
+
+## Availability
+
+AuraGlance targets **World of Warcraft: Forever**, interface `16001`. It displays aura data the client makes readable to addons. Raid debuff icons indicate effects eligible for dispel by the current character according to the native filter. See the [Forever compatibility notes](docs/FOREVER_FEASIBILITY.md).
+
+## Project
+
+[Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Changelog](CHANGELOG.md)
+
+## License
+
+Distribution terms are pending maintainer confirmation for the first release.
