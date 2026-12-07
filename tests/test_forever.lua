@@ -166,9 +166,13 @@ Settings = {
     VarType = { Number = "number", Boolean = "boolean" },
     RegisterVerticalLayoutCategory = function(title) return title end,
     RegisterAddOnCategory = function(category) calls.category = category end,
-    RegisterAddOnSetting = function(_, _, key, db, _, label)
+    RegisterVerticalLayoutSubcategory = function(parent, title)
+        assert(parent == "AuraGlance")
+        return title
+    end,
+    RegisterAddOnSetting = function(category, _, key, db, _, label)
         local setting = {
-            label = label,
+            label = label, category = category,
             SetValueChangedCallback = function(self, callback) self.callback = callback end,
             SetValue = function(self, value) db[key] = value; self.callback() end,
         }
@@ -270,14 +274,17 @@ auras.party2 = { buffs = { aura(9) } }
 fire("GROUP_ROSTER_UPDATE")
 flush()
 local firstIcons = icons(first, false)
-assert(#firstIcons == 6 and #icons(second, false) == 1)
+assert(#firstIcons == 5 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
-assert(firstIcon:GetHeight() == 18 and firstIcons[2].point[4] - firstIcon.point[4] == 18)
+assert(firstIcon:GetHeight() == 18 and firstIcons[2].point[4] - firstIcon.point[4] == 21)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
 assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
 assert(firstIcon.cooldown.hideNumbers and not firstIcon.durationLabel)
-assert(controls.numericIndicator.label == "Indicador" and AuraGlanceDB.numericIndicator == false)
+assert(controls.numericIndicator.label == "Tiempo restante" and AuraGlanceDB.numericIndicator == false)
+assert(controls.enabled.category == "AuraGlance")
+assert(controls.numericIndicator.category == "Grupo" and controls.partyBuffs.category == "Grupo")
+assert(controls.raidBuffs.category == "Banda" and controls.raidDispels.category == "Banda")
 auras.party1.buffs[2].expirationTime = now + 3600
 auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
@@ -304,6 +311,7 @@ now = 50
 controls.numericIndicator:SetValue(false)
 flush()
 assert(not ticker and not label:IsVisible() and firstIcon.cooldown:IsVisible())
+assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 21)
 firstIcon.scripts.OnEnter(firstIcon)
 assert(GameTooltip.aura[1] == "party1" and GameTooltip.aura[2] == 1)
 
@@ -314,7 +322,7 @@ fire("UNIT_AURA", "party1")
 assert(#timers == 1)
 flush()
 assertAllReads("party1", true)
-assert(#reads == 6)
+assert(#reads == 5)
 assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
 
 auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
@@ -391,11 +399,12 @@ assert(#buffs > 1 and buffs[1].point[1] == "TOPRIGHT" and buffs[1].point[4] > bu
 assert(dispels[1].point[1] == "BOTTOMRIGHT" and dispels[1]:GetHeight() == 18)
 controls.numericIndicator:SetValue(true)
 flush()
-assert(dispels[1].durationLabel:IsVisible() and not dispels[1].cooldown:IsVisible())
-assert(dispels[1].point[5] >= 11)
+assert(not ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
+assert(not buffs[1].durationLabel and buffs[1].cooldown:IsVisible())
+assert(dispels[1].point[5] >= 2 and buffs[1].point[5] == -2)
 controls.numericIndicator:SetValue(false)
 flush()
-assert(not ticker and not dispels[1].durationLabel:IsVisible() and dispels[1].cooldown:IsVisible())
+assert(not ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
 assert(#icons(raidThree, false) == 2 and #icons(pet, false) == 0)
 assert(#icons(first, false) == 0 and #icons(compact, false) == 0)
 
@@ -524,6 +533,7 @@ assert(#created == framesBefore)
 gameLocale = "enUS"
 assert(loadfile("addon/AuraGlance/Options.lua"))("AuraGlance", addon)
 addon.RegisterOptions(AuraGlanceDB, function() end)
-assert(controls.enabled.label == "Enable AuraGlance" and controls.numericIndicator.label == "Indicator")
+assert(controls.enabled.label == "Enable AuraGlance" and controls.numericIndicator.label == "Remaining time")
+assert(controls.numericIndicator.category == "Party" and controls.raidBuffs.category == "Raid")
 
 print("Forever fixture passed (native settings, party, compact party, raid, dispels, restrictions and cleanup)")

@@ -8,7 +8,7 @@ From the repository root, with Node 24, Python 3.11+ and `lua5.1`/`luac5.1` avai
 npm ci --cache /tmp/auraglance-npm
 OPENSPEC_TELEMETRY=0 npm run check
 npm run package
-unzip -t dist/AuraGlance-v0.1.10.zip
+unzip -t dist/AuraGlance-v0.1.11.zip
 ```
 
 The check runs OpenSpec in strict mode, three Python packaging tests, Lua 5.1 syntax checks and the simulated client fixture. The fixture checks settings and defaults, a solo player, standard and compact parties, grouped and ungrouped raid frame bindings, a simulated 40-member raid, filtered dispels, talent/spellbook changes, resizing, stack and duration updates, tooltip ownership, pooling, combat deferral, inaccessible aura data and roster/conversion cleanup. It verifies that repeated aura events for one member are coalesced and do not read other units.
@@ -25,7 +25,7 @@ All scenarios below await real-client validation. Record the ZIP or commit, loca
 | Buff application, stacked refresh, expiration and removal | Native icon, stack, timer and tooltip follow the current instance. |
 | Magic, Curse, Disease and Poison with capable and incapable characters | Compare the same native debuffs across classes, builds and a character without dispels. Change spec, talents and learned spells. Check that the addon excludes effects the current player cannot dispel. |
 | Combat, combat-time roster changes and restricted aura data | Addon defers new anchors as needed, clears unavailable aura data and recovers after combat. Exercise native clicks, unit menus and applicable click-casting. Check Lua errors and addon-attributed taint. |
-| Indicador and duration mode | Toggle the checkbox with buffs and debuffs active. Check centered h/m/s labels, no duplicate countdown text, and fit in narrow party gaps and compact frames. Switch back to the circular cooldown and reload to check persistence. |
+| Remaining time and duration mode | Toggle the option under Party and verify matching buff spacing in both modes. Verify raid icons stay inside the frame and retain their circular cooldown. Check centered h/m/s labels, no duplicate countdown text, and fit in narrow party gaps and compact frames. Switch back to the circular cooldown and reload to check persistence. |
 | UI scale, compact width/height, Edit Mode and reload | Rows remain in bounds, dispels take priority, visibility and indicator settings persist and are labeled in Spanish or English. Verify the AddOns settings panel and native hover/click behavior. |
 | CPU and memory in a full raid | Compare identical activity with AuraGlance enabled and disabled using client profiling. Record addon memory, CPU time and event load over the sampled interval. Confirm icon creation levels off after warm-up. |
 

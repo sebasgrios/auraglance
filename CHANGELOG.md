@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased · 0.1.10 candidate
+## Unreleased · 0.1.11 candidate
+
+- Rename the duration display option to Remaining time and use the same buff spacing in both modes.
+- Group settings under Party and Raid. Numeric timers apply only to Party.
+
+## 0.1.10 candidate
 
 - Reduce the gap between buffs with numeric timers by one UI unit.
 

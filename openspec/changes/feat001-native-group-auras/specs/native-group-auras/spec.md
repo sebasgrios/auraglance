@@ -39,9 +39,10 @@ The addon SHALL support its activation, visibility and indicator settings throug
 
 #### Scenario: Choose the duration indicator
 
-- **WHEN** the user checks Indicador in the addon settings
-- **THEN** readable remaining durations appear centered below their icons in hours, minutes or seconds
-- **AND** clearing the checkbox switches timed icons to the circular cooldown
+- **WHEN** the user checks Remaining time in the Party settings
+- **THEN** readable remaining durations appear centered below party icons in hours, minutes or seconds
+- **AND** clearing the checkbox switches timed icons to the circular cooldown and preserves buff spacing
+- **AND** raid icons remain inside the member frame and use circular cooldowns
 
 #### Scenario: An aura update arrives for one raid member
 
