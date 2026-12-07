@@ -17,11 +17,13 @@ class AddonPackageTests(unittest.TestCase):
                 self.assertIsNone(archive.testzip())
                 self.assertEqual(archive.namelist(), [
                     f"{ADDON}/{name}" for name in (
-                        "AuraGlance.toc", "Auras.lua", "Options.lua", "View.lua", "Forever.lua"
+                        "AuraGlance.toc", "Auras.lua", "Options.lua", "View.lua", "Forever.lua", "LICENSE"
                     )
                 ])
                 for name in archive.namelist():
-                    self.assertEqual(archive.read(name), (source / Path(name).name).read_bytes())
+                    filename = Path(name).name
+                    directory = ROOT if filename == "LICENSE" else source
+                    self.assertEqual(archive.read(name), (directory / filename).read_bytes())
             first = artifact.read_bytes()
             self.assertEqual(first, build(source, output).read_bytes())
 

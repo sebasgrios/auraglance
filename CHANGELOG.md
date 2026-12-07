@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased · 0.1.18 candidate
+## Unreleased
+
+## 1.0.0
+
+- Add party and raid aura overlays with native icons, stacks, tooltips and cooldowns.
+- Show a numeric timer in standard party frames and personally dispellable debuffs in raid-style frames.
+- Provide separate Party and Raid settings in English and Spanish.
+- Distribute the addon under the PolyForm Noncommercial License 1.0.0.
+
+## 0.1.18 candidate
 
 - Raise compact aura rows by one UI unit and leave one unit between adjacent buffs.
 
