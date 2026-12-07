@@ -286,7 +286,7 @@ local numericIcons = icons(first, false)
 assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 24)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
-assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 7 and label.textColor[2] == 0.82)
+assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 5 and label.textColor[2] == 0.82)
 assert(label.point[1] == "TOP" and label.point[2] == firstIcon and label.point[3] == "BOTTOM")
 assert(label.point[4] == 0 and label.point[5] == 0)
 assert(numericIcons[2].durationLabel.text == "60 m" and numericIcons[3].durationLabel.text == "2 h")

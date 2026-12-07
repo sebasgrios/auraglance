@@ -10,7 +10,7 @@ local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
 local maxIconSize = 18
 local partyBarGap = 4
-local durationFontSize = 7
+local durationFontSize = 5
 local durationHeight, durationWidth = 9, 22
 local timedIcons = {}
 local durationTicker

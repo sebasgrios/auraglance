@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.7 candidate
+## Unreleased · 0.1.8 candidate
+
+- Reduce the duration text from 7 to 5 UI units.
+
+## 0.1.7 candidate
 
 - Add space below the party status bars and reduce icon and timer text size.
 
