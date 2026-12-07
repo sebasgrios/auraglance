@@ -212,14 +212,21 @@ end
 
 -- Cache occupied native regions once per render, even when both rows are visible.
 -- FontStrings use the occupied text width instead of their full layout rectangle.
-local function addBlocker(state, region, scale, text)
+local function addBlocker(state, region, scale, text, compactStatus)
     if not region or not region:IsVisible() then
         return
     end
     local left, bottom, width, height = region:GetRect()
     if hasSecretValues and hasSecretValues(left, bottom, width, height) then
-        state.blockedGeometry = true
-        return
+        if not compactStatus then
+            state.blockedGeometry = true
+            return
+        end
+        -- Compact status text occupies the middle of the unit frame.
+        left, bottom, width, height = state.native:GetRect()
+        region = state.native
+        text = false
+        left, bottom, width, height = left + width / 4, bottom + height / 4, width / 2, height / 2
     end
     if not (left and bottom and width and height) or width <= 0 or height <= 0 then
         return
@@ -227,7 +234,8 @@ local function addBlocker(state, region, scale, text)
     local right = left + width
     if text then
         local stringWidth = region:GetStringWidth()
-        local textWidth = Auras.IsReadable(stringWidth) and math.min(width, stringWidth) or width
+        local textWidth = Auras.IsReadable(stringWidth) and math.min(width, stringWidth)
+            or (compactStatus and width / 2 or width)
         local justify = region:GetJustifyH()
         if justify == "CENTER" then
             left = left + (width - textWidth) / 2
@@ -392,7 +400,8 @@ function View.Render(state, unit, options)
     else
         addBlocker(state, frame.name, scale, true)
         addBlocker(state, frame.roleIcon, scale)
-        addBlocker(state, frame.statusText, scale, true)
+        local compactStatus = state.kind == "compactParty" and frame.statusText and frame.statusText:IsVisible()
+        addBlocker(state, frame.statusText, scale, true, compactStatus)
         addBlocker(state, frame.centerStatusIcon, scale)
         local power = frame.powerBar
         local powerHeight = power and power:IsVisible() and power:GetHeight() or 0
@@ -403,9 +412,12 @@ function View.Render(state, unit, options)
         local offset = margin + powerHeight
         row.left, row.width = left + margin, width - 2 * margin
         row.bottom, row.dy = bottom + offset, offset
+        local cornerSize = compactStatus and math.max(0, width / 4 - margin) or maxIconSize
+        buffSize = math.min(buffSize, cornerSize)
         if options.raidDispels then
             local debuffSize, debuffSpacing = nativeAuraMetrics(DebuffFrame, scale)
-            if debuffSize + offset + margin <= height then
+            debuffSize = math.min(debuffSize, cornerSize)
+            if debuffSize > 0 and debuffSize + offset + margin <= height then
                 row.harmful, row.size, row.spacing = true, debuffSize, debuffSpacing
                 debuffCount = placeRow(state, unit, row)
                 if debuffCount > 0 then
@@ -414,7 +426,7 @@ function View.Render(state, unit, options)
                 end
             end
         end
-        if options.raidBuffs and buffSize + offset + margin <= height then
+        if options.raidBuffs and buffSize > 0 and buffSize + offset + margin <= height then
             row.harmful, row.size, row.spacing = false, buffSize, 0
             buffCount = placeRow(state, unit, row)
         end

@@ -10,7 +10,7 @@ end
 local driver = CreateFrame("Frame")
 local states, dirty, byUnit = {}, {}, {}
 local database
-local scheduled, discoverParty, discoverRaid
+local scheduled, discoverParty, discoverCompactParty, discoverRaid
 local hookedParty, hookedCompact
 
 local function getUnit(state)
@@ -22,7 +22,7 @@ local function getUnit(state)
         return nil
     end
 
-    local unit = state.kind == "party" and frame.unit or frame.displayedUnit
+    local unit = state.kind == "raid" and frame.displayedUnit or frame.unit
     if not Auras.IsReadable(unit) or type(unit) ~= "string" then
         return nil
     end
@@ -144,9 +144,12 @@ local function updateRaidFrames()
     if CompactRaidFrameContainer and CompactRaidFrameContainer.ApplyToFrames then
         CompactRaidFrameContainer:ApplyToFrames("normal", trackCompact)
     end
+end
+
+local function updateCompactPartyFrames()
     if CompactPartyFrame and CompactPartyFrame.memberUnitFrames then
         for _, frame in ipairs(CompactPartyFrame.memberUnitFrames) do
-            trackCompact(frame)
+            track(frame, "compactParty")
         end
     end
 end
@@ -155,6 +158,10 @@ local function flush()
     if discoverParty then
         discoverParty = false
         updatePartyFrames()
+    end
+    if discoverCompactParty then
+        discoverCompactParty = false
+        updateCompactPartyFrames()
     end
     if discoverRaid then
         discoverRaid = false
@@ -204,7 +211,7 @@ end
 local function installHooks()
     if not hookedParty and PartyFrame and type(PartyFrame.Layout) == "function" then
         hooksecurefunc(PartyFrame, "Layout", function()
-            discoverParty = true
+            discoverParty, discoverCompactParty = true, true
             requestFlush()
         end)
         hookedParty = true
@@ -250,7 +257,7 @@ local function initialize()
     driver:RegisterEvent("PLAYER_REGEN_DISABLED")
     driver:RegisterEvent("PLAYER_REGEN_ENABLED")
     driver:RegisterEvent("UI_SCALE_CHANGED")
-    discoverParty, discoverRaid = true, true
+    discoverParty, discoverCompactParty, discoverRaid = true, true, true
     requestFlush()
 end
 
@@ -260,7 +267,7 @@ driver:SetScript("OnEvent", function(_, event, unit)
             initialize()
         elseif database and (unit == "Blizzard_CompactRaidFrames" or unit == "Blizzard_UnitFrame") then
             installHooks()
-            discoverParty, discoverRaid = true, true
+            discoverParty, discoverCompactParty, discoverRaid = true, true, true
             requestFlush()
         end
     elseif event == "UNIT_AURA" or event == "UNIT_NAME_UPDATE" or event == "UNIT_CONNECTION" then
@@ -276,7 +283,7 @@ driver:SetScript("OnEvent", function(_, event, unit)
         refreshRaid()
     else
         if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
-            discoverParty = true
+            discoverParty, discoverCompactParty = true, true
         end
         if event == "PLAYER_ENTERING_WORLD" then
             installHooks()

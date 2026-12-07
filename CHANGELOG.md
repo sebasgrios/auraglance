@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.13 candidate
+## Unreleased · 0.1.14 candidate
+
+- Rediscover raid-style party frames on layout changes and leave room for their central health text.
+
+## 0.1.13 candidate
 
 - Anchor raid buffs at the lower left and dispellable debuffs at the lower right, filling toward the center.
 

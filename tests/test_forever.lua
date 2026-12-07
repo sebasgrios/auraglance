@@ -216,7 +216,9 @@ CompactPartyFrame = CreateFrame("Frame", "CompactPartyFrame", PartyFrame)
 local compact = CreateFrame("Button", "CompactPartyFrameMember1", CompactPartyFrame)
 CompactPartyFrame.memberUnitFrames = { compact }
 CompactUnitFrame_SetUnit(compact, "player")
-CompactPartyFrame:Hide()
+local lateCompactPartyFrame = CompactPartyFrame
+lateCompactPartyFrame:Hide()
+CompactPartyFrame = nil
 
 local function aura(id, dispel)
     return { auraInstanceID = id, icon = id + 100, applications = 2, expirationTime = 90,
@@ -375,17 +377,28 @@ assert(firstIcon.point[4] == 146 and firstIcon.point[5] == -26)
 -- Raid-style party frames use raid options, including the personal dispel filter.
 PartyFrame.children[2].visible = false
 first:Hide()
+CompactPartyFrame = lateCompactPartyFrame
 CompactPartyFrame:Show()
+compact.rect = { 0, 0, 72, 36 }
+compact.displayedUnit = nil
+compact.statusText = CreateFrame("FontString", nil, compact)
+compact.statusText.rect = { 3, 10, 66, 12 }
+compact.statusText.stringWidth, compact.statusText.justify = secret, "CENTER"
 auras.player = { buffs = { aura(20) }, debuffs = { aura(21, "Poison"), aura(22, "Magic") } }
 controls.partyBuffs:SetValue(false)
 controls.numericIndicator:SetValue(true)
-fire("GROUP_ROSTER_UPDATE")
+PartyFrame:Layout()
 flush()
 local compactBuff, compactDispel = icons(compact, false)[1], icons(compact, true)[1]
 assert(compactBuff and compactDispel and compactDispel.auraID == 21)
 assert(compactBuff.point[1] == "BOTTOMLEFT" and compactDispel.point[1] == "BOTTOMRIGHT")
 assert(compactBuff.cooldown:IsVisible() and compactDispel.cooldown:IsVisible() and not compactBuff.durationLabel)
 assert(compactBuff.point[5] == compactDispel.point[5])
+assert(compactBuff:GetWidth() == 16 and compactDispel:GetWidth() == 16)
+compact.statusText.rect[1] = secret
+fire("UNIT_AURA", "player")
+flush()
+assert(#icons(compact, false) == 1 and #icons(compact, true) == 1)
 knownDispels = { Magic = true }
 fire("SPELLS_CHANGED")
 flush()
