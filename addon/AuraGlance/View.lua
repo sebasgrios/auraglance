@@ -8,6 +8,72 @@ local scratchAuras = {}
 local margin, partyMargin = 2, 1
 local minimumSize = 6
 local hasSecretValues = hasanysecretvalues
+local durationHeight, durationWidth = 9, 18
+local timedIcons = {}
+local durationTicker
+
+local function updateDuration(icon, now)
+    local seconds = (icon.expiration - now) / icon.durationRate
+    if seconds <= 0 then
+        timedIcons[icon] = nil
+        icon.durationLabel:Hide()
+        return
+    end
+
+    local format, amount
+    if seconds >= 5400 then
+        format, amount = HOUR_ONELETTER_ABBR or "%dh", math.ceil(seconds / 3600)
+    elseif seconds >= 90 then
+        format, amount = MINUTE_ONELETTER_ABBR or "%dm", math.ceil(seconds / 60)
+    else
+        format, amount = SECOND_ONELETTER_ABBR or "%ds", math.ceil(seconds)
+    end
+    if icon.durationFormat ~= format or icon.durationAmount ~= amount then
+        icon.durationLabel:SetText(string.format(format, amount))
+        icon.durationFormat, icon.durationAmount = format, amount
+    end
+end
+
+local function stopTickerIfIdle()
+    if durationTicker and not next(timedIcons) then
+        durationTicker:Cancel()
+        durationTicker = nil
+    end
+end
+
+local function tickDurations()
+    local now = GetTime()
+    for icon in pairs(timedIcons) do
+        updateDuration(icon, now)
+    end
+    stopTickerIfIdle()
+end
+
+local function clearDurationLabel(icon)
+    if icon.durationLabel then
+        timedIcons[icon] = nil
+        icon.durationLabel:Hide()
+    end
+end
+
+local function showDurationLabel(icon, expiration, rate)
+    if not icon.durationLabel then
+        local label = icon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        local face = label:GetFont()
+        if face then
+            label:SetFont(face, 8, "OUTLINE")
+        end
+        label:SetPoint("TOP", icon, "BOTTOM", 0, 0)
+        icon.durationLabel = label
+    end
+    icon.expiration, icon.durationRate = expiration, rate
+    icon.durationLabel:Show()
+    timedIcons[icon] = true
+    updateDuration(icon, GetTime())
+    if not durationTicker and next(timedIcons) then
+        durationTicker = C_Timer.NewTicker(0.25, tickDurations)
+    end
+end
 
 local function hideTooltip(icon)
     if GameTooltip and GameTooltip:IsOwned(icon) then
@@ -43,6 +109,7 @@ local function createIcon(parent, harmful)
     frame.cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate")
     frame.cooldown:SetAllPoints()
     frame.cooldown:SetReverse(true)
+    frame.cooldown:SetHideCountdownNumbers(true)
     frame.count = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     frame.count:SetPoint("BOTTOMRIGHT", 0, 0)
     if harmful then
@@ -57,6 +124,7 @@ end
 local function hideFrom(icons, first, last)
     for index = first, last do
         local icon = icons[index]
+        clearDurationLabel(icon)
         icon:Hide()
         icon.unit, icon.auraID = nil, nil
     end
@@ -66,6 +134,7 @@ function View.Clear(state)
     hideFrom(state.buffs, 1, state.visibleBuffs)
     hideFrom(state.debuffs, 1, state.visibleDebuffs)
     state.visibleBuffs, state.visibleDebuffs = 0, 0
+    stopTickerIfIdle()
 end
 
 function View.Attach(state)
@@ -75,7 +144,7 @@ function View.Attach(state)
     state.root = root
 end
 
-local function showIcon(root, icons, index, unit, aura, size, anchor, x, y, harmful)
+local function showIcon(root, icons, index, unit, aura, size, anchor, x, y, harmful, numeric)
     local icon = icons[index]
     if not icon then
         icon = createIcon(root, harmful)
@@ -92,9 +161,17 @@ local function showIcon(root, icons, index, unit, aura, size, anchor, x, y, harm
     icon.count:SetText(stacks > 1 and (stacks >= 100 and (BUFF_STACKS_OVERFLOW or "*") or stacks) or "")
 
     local duration, expiration, rate = aura.duration, aura.expirationTime, aura.timeMod
-    if Auras.IsReadable(duration) and duration and duration > 0
-        and Auras.IsReadable(expiration) and expiration and expiration > 0 then
-        rate = Auras.IsReadable(rate) and rate or 1
+    local hasDuration = Auras.IsReadable(duration) and duration and duration > 0
+        and Auras.IsReadable(expiration) and expiration and expiration > 0
+    if not Auras.IsReadable(rate) or not rate or rate <= 0 then
+        rate = 1
+    end
+    if numeric and hasDuration then
+        showDurationLabel(icon, expiration, rate)
+    else
+        clearDurationLabel(icon)
+    end
+    if hasDuration and not numeric then
         icon.cooldown:SetCooldown(expiration - duration, duration, rate)
         icon.cooldown:Show()
     else
@@ -186,25 +263,29 @@ end
 
 -- Collect at most the number of unoccupied slots. Reuse coordinates between
 -- updates and discard remaining auras once the visible row is full.
-local function placeRow(state, unit, options, size, offset, harmful, left, bottom, width, height)
+local function placeRow(state, unit, options, size, offset, harmful, left, bottom, width, height, numeric)
     if state.blockedGeometry then
         return 0
     end
     local root = state.root
     local party = state.kind == "party"
     local anchor = party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "TOPRIGHT"
-    local step = size + options.spacing
+    local cellWidth = numeric and math.max(size, durationWidth) or size
+    local side = (cellWidth - size) / 2
+    local labelHeight = numeric and durationHeight or 0
+    local step = cellWidth + options.spacing
     local inset = party and 0 or margin
     local limit = harmful and options.maxDebuffs or options.maxBuffs
     local slots = state.slots
     local count = 0
-    local y = party and (bottom - partyMargin - size)
+    local y = party and (bottom - partyMargin - size + offset)
         or harmful and (bottom + offset) or (bottom + height - margin - size)
 
-    for column = 0, math.floor((width - 2 * inset - size) / step) do
-        local x = party and left + column * step or left + width - inset - size - column * step
+    for column = 0, math.floor((width - 2 * inset - cellWidth) / step) do
+        local x = party and left + side + column * step or left + width - inset - size - side - column * step
         local right = x + size
-        if not isBlocked(state, x, y, right, y + size) then
+        if not isBlocked(state, x, y, right, y + size)
+            and (not numeric or not isBlocked(state, x - side, y - labelHeight, right + side, y)) then
             count = count + 1
             slots[count] = party and x - left or right - left - width
             if count == limit then
@@ -216,9 +297,9 @@ local function placeRow(state, unit, options, size, offset, harmful, left, botto
     local filter = harmful and Auras.PersonalDispels or Auras.Helpful
     count = Auras.Collect(unit, filter, count, scratchAuras)
     local icons = harmful and state.debuffs or state.buffs
-    local dy = party and (-height - partyMargin) or harmful and offset or -margin
+    local dy = party and (-height - partyMargin + offset) or harmful and offset or -margin
     for index = 1, count do
-        showIcon(root, icons, index, unit, scratchAuras[index], size, anchor, slots[index], dy, harmful)
+        showIcon(root, icons, index, unit, scratchAuras[index], size, anchor, slots[index], dy, harmful, numeric)
         scratchAuras[index] = nil
     end
     return count
@@ -235,6 +316,8 @@ function View.Render(state, unit, options)
 
     local scale = frame:GetEffectiveScale()
     local size = options.iconSize
+    local numeric = options.numericIndicator and C_Timer.NewTicker and GetTime
+    local labelHeight = numeric and durationHeight or 0
     local buffCount, debuffCount = 0, 0
     state.blockerCount, state.blockedGeometry = 0, false
     if state.kind == "party" then
@@ -242,9 +325,16 @@ function View.Render(state, unit, options)
         addBlocker(state, frame.AuraFrameContainer, scale)
         addBlocker(state, pet, scale)
         addBlocker(state, pet and pet.AuraFrameContainer, scale)
-        size = math.min(size, width, math.floor(availablePartyHeight(state.nextFrame, bottom, scale)))
+        local available = availablePartyHeight(state.nextFrame, bottom, scale)
+        local rise = numeric and math.min(durationHeight, math.max(0, size + labelHeight - available)) or 0
+        if rise > 0 then
+            addBlocker(state, frame.Portrait, scale)
+            addBlocker(state, frame.HealthBarContainer, scale)
+            addBlocker(state, frame.ManaBar, scale)
+        end
+        size = math.min(size, width, math.floor(available + rise - labelHeight))
         if options.partyBuffs and size >= minimumSize then
-            buffCount = placeRow(state, unit, options, size, 0, false, left, bottom, width, height)
+            buffCount = placeRow(state, unit, options, size, rise, false, left, bottom, width, height, numeric)
         end
     else
         addBlocker(state, frame.name, scale, true)
@@ -257,20 +347,21 @@ function View.Render(state, unit, options)
             View.Clear(state)
             return
         end
-        local offset = margin + powerHeight
+        local offset = margin + powerHeight + labelHeight
         size = math.min(size, math.floor(width / 4), math.floor(height - offset - margin))
         if size >= minimumSize then
             if state.kind == "raid" and options.raidDispels then
-                debuffCount = placeRow(state, unit, options, size, offset, true, left, bottom, width, height)
+                debuffCount = placeRow(state, unit, options, size, offset, true, left, bottom, width, height, numeric)
             end
             local buffsEnabled = state.kind == "raid" and options.raidBuffs
                 or state.kind == "compactParty" and options.partyBuffs
-            if buffsEnabled and (debuffCount == 0 or 2 * size + options.spacing + offset + margin <= height) then
-                buffCount = placeRow(state, unit, options, size, 0, false, left, bottom, width, height)
+            if buffsEnabled and (debuffCount == 0 or 2 * size + options.spacing + offset + margin + labelHeight <= height) then
+                buffCount = placeRow(state, unit, options, size, 0, false, left, bottom, width, height, numeric)
             end
         end
     end
     hideFrom(state.buffs, buffCount + 1, state.visibleBuffs)
     hideFrom(state.debuffs, debuffCount + 1, state.visibleDebuffs)
     state.visibleBuffs, state.visibleDebuffs = buffCount, debuffCount
+    stopTickerIfIdle()
 end

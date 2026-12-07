@@ -1,10 +1,13 @@
 local _, addon = ...
 
+local spanish = GetLocale and (GetLocale() == "esES" or GetLocale() == "esMX")
+
 local definitions = {
     { "enabled", "Enable AuraGlance", true },
     { "partyBuffs", "Show party buffs", true },
     { "raidBuffs", "Show raid buffs", true },
     { "raidDispels", "Show dispellable raid debuffs", true },
+    { "numericIndicator", "Indicador", false },
     { "iconSize", "Icon size", 13, 8, 24 },
     { "spacing", "Icon spacing", 1, 0, 5 },
     { "maxBuffs", "Maximum visible buffs", 8, 1, 16 },
@@ -54,7 +57,12 @@ function addon.RegisterOptions(database, refresh)
             slider:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
             Settings.CreateSlider(category, setting, slider)
         else
-            Settings.CreateCheckbox(category, setting)
+            local tooltip
+            if key == "numericIndicator" then
+                tooltip = spanish and "Marcado: tiempo restante debajo del icono. Desmarcado: reloj dentro del icono."
+                    or "Checked: remaining time below the icon. Unchecked: clock inside the icon."
+            end
+            Settings.CreateCheckbox(category, setting, tooltip)
         end
     end
 

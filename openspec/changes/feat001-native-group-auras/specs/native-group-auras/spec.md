@@ -37,6 +37,12 @@ The addon SHALL support its visibility and size settings through Blizzard's addo
 - **WHEN** the user disables the addon and then restores defaults
 - **THEN** the addon clears its overlays and repopulates visible member frames using default values
 
+#### Scenario: Choose the duration indicator
+
+- **WHEN** the user checks Indicador in the addon settings
+- **THEN** readable remaining durations appear centered below their icons in hours, minutes or seconds
+- **AND** clearing the checkbox switches timed icons to the circular cooldown
+
 #### Scenario: An aura update arrives for one raid member
 
 - **WHEN** the client signals an aura change for one visible raid member

@@ -1,5 +1,6 @@
 local timers, created, reads = {}, {}, {}
 local grouped, raid, combat, editing, restricted = false, false, false, false, false
+local now, ticker = 50
 local knownDispels = { Poison = true }
 local unavailable, auras, connected = {}, {}, {}
 local calls = { checks = 0, sliders = 0 }
@@ -28,6 +29,9 @@ function frame:GetJustifyH() return self.justify end
 function frame:SetMouseClickEnabled(enabled) self.clicks = enabled end
 function frame:SetMouseMotionEnabled(enabled) self.motion = enabled end
 function frame:SetReverse(reverse) self.reverse = reverse end
+function frame:SetHideCountdownNumbers(hidden) self.hideNumbers = hidden end
+function frame:GetFont() return "native-font" end
+function frame:SetFont(face, size, flags) self.font = { face, size, flags } end
 function frame:Clear() self.cooldownArgs = nil end
 function frame:SetCooldown(...) self.cooldownArgs = { ... } end
 function frame:SetVertexColor(...) self.color = { ... } end
@@ -81,7 +85,16 @@ function UnitExists(unit) return auras[unit] ~= nil end
 function UnitIsConnected(unit) return connected[unit] ~= false end
 
 WOW_PROJECT_ID, WOW_PROJECT_CAMELOT = 18, 18
-C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
+function GetTime() return now end
+function GetLocale() return "esES" end
+C_Timer = {
+    After = function(_, callback) timers[#timers + 1] = callback end,
+    NewTicker = function(_, callback)
+        assert(not ticker, "only one duration ticker should be active")
+        ticker = { tick = callback, Cancel = function() ticker = nil end }
+        return ticker
+    end,
+}
 C_Secrets = { ShouldAurasBeSecret = function() return restricted end }
 EditModeManagerFrame = { IsEditModeActive = function() return editing end }
 C_UnitAuras = {
@@ -129,8 +142,9 @@ Settings = {
     VarType = { Number = "number", Boolean = "boolean" },
     RegisterVerticalLayoutCategory = function(title) return title end,
     RegisterAddOnCategory = function(category) calls.category = category end,
-    RegisterAddOnSetting = function(_, _, key, db)
+    RegisterAddOnSetting = function(_, _, key, db, _, label)
         local setting = {
+            label = label,
             SetValueChangedCallback = function(self, callback) self.callback = callback end,
             SetValue = function(self, value) db[key] = value; self.callback() end,
         }
@@ -225,7 +239,7 @@ fire("PLAYER_ENTERING_WORLD")
 flush()
 assert(#reads == 0)
 assert(AuraGlanceDB.iconSize == 24 and AuraGlanceDB.spacing == 1)
-assert(calls.category == "AuraGlance" and calls.checks == 4 and calls.sliders == 4)
+assert(calls.category == "AuraGlance" and calls.checks == 5 and calls.sliders == 4)
 calls.reset()
 flush()
 assert(AuraGlanceDB.iconSize == 13)
@@ -243,6 +257,30 @@ assert(firstIcon:GetHeight() == 8)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[5] == -54)
 assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
+assert(firstIcon.cooldown.hideNumbers and not firstIcon.durationLabel)
+assert(controls.numericIndicator.label == "Indicador" and AuraGlanceDB.numericIndicator == false)
+auras.party1.buffs[2].expirationTime = now + 120
+auras.party1.buffs[3].expirationTime = now + 7200
+controls.numericIndicator:SetValue(true)
+flush()
+local numericIcons = icons(first, false)
+assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
+local label = firstIcon.durationLabel
+assert(label:IsVisible() and label.text == "40s")
+assert(label.point[1] == "TOP" and label.point[2] == firstIcon and label.point[3] == "BOTTOM")
+assert(label.point[4] == 0 and label.point[5] == 0)
+assert(numericIcons[2].durationLabel.text == "2m" and numericIcons[3].durationLabel.text == "2h")
+assert(first.rect[2] + first.rect[4] + firstIcon.point[5] - firstIcon:GetHeight() - 9 > second:GetTop())
+now, reads = 51, {}
+ticker.tick()
+assert(label.text == "39s" and #reads == 0)
+now = 90
+ticker.tick()
+assert(not label:IsVisible())
+now = 50
+controls.numericIndicator:SetValue(false)
+flush()
+assert(not ticker and not label:IsVisible() and firstIcon.cooldown:IsVisible())
 firstIcon.scripts.OnEnter(firstIcon)
 assert(GameTooltip.aura[1] == "party1" and GameTooltip.aura[2] == 1)
 
@@ -299,6 +337,13 @@ local buffs = icons(raidOne, false)
 assert(#dispels == 1 and dispels[1].auraID == 11 and #icons(raidTwo, true) == 0)
 assert(#buffs > 1 and buffs[1].point[1] == "TOPRIGHT" and buffs[1].point[4] > buffs[2].point[4])
 assert(dispels[1].point[1] == "BOTTOMRIGHT")
+controls.numericIndicator:SetValue(true)
+flush()
+assert(dispels[1].durationLabel:IsVisible() and not dispels[1].cooldown:IsVisible())
+assert(dispels[1].point[5] >= 11)
+controls.numericIndicator:SetValue(false)
+flush()
+assert(not ticker and not dispels[1].durationLabel:IsVisible() and dispels[1].cooldown:IsVisible())
 assert(#icons(raidThree, false) == 2 and #icons(pet, false) == 0)
 assert(#icons(first, false) == 0 and #icons(compact, false) == 0)
 
