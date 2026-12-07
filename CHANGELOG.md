@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.5 candidate
+## Unreleased · 0.1.6 candidate
+
+- Anchor the party aura row beneath the status bars and let it extend past the right edge of the frame.
+
+## 0.1.5 candidate
 
 - Reduce icon and timer text size and use the full width beneath party frames, starting at the left edge.
 

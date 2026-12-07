@@ -26,6 +26,7 @@ function frame:GetTop() return self.rect[2] + self.rect[4] end
 function frame:GetHeight() return self.rect[4] end
 function frame:GetWidth() return self.rect[3] end
 function frame:GetLeft() return self.rect[1] end
+function frame:GetBottom() return self.rect[2] end
 function frame:GetEffectiveScale() return self.scale or 1 end
 function frame:GetStringWidth() return self.stringWidth end
 function frame:GetJustifyH() return self.justify end
@@ -327,24 +328,34 @@ second:Hide()
 fire("GROUP_ROSTER_UPDATE")
 flush()
 assert(firstIcon:GetHeight() == 20 and #icons(second, false) == 0)
-assert(firstIcon.point[4] == 0 and firstIcon.point[5] == -55)
+assert(firstIcon.point[4] == 44 and firstIcon.point[5] == -55)
 first.AuraFrameContainer = CreateFrame("Frame", nil, first)
 first.AuraFrameContainer.rect = { 72, 210, 0, 0 }
+first.ManaBar = CreateFrame("Frame", nil, first)
+first.ManaBar.rect = { 66, 207, 72, 8 }
+first.HealthBarContainer = CreateFrame("Frame", nil, first)
+first.HealthBarContainer.rect = { 69, 220, 70, 10 }
 PartyFrame:Layout()
 flush()
-assert(firstIcon.point[4] == 0 and firstIcon.point[5] == -55)
+assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -48)
+first.ManaBar:Hide()
+PartyFrame:Layout()
+flush()
+assert(firstIcon.point[4] == 49 and firstIcon.point[5] == -35)
+first.ManaBar:Show()
 auras.party1.buffs = buffList(8)
 controls.numericIndicator:SetValue(true)
 flush()
 local belowIcons = icons(first, false)
-assert(#belowIcons == 5 and belowIcons[1].point[4] == 0 and belowIcons[1].point[5] == -55)
-assert(belowIcons[5].point[4] == 96)
+assert(#belowIcons == 5 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -48)
+assert(belowIcons[5].point[4] == 142 and belowIcons[5].point[4] > first:GetWidth())
 controls.numericIndicator:SetValue(false)
 auras.party1.buffs = { aura(8) }
 flush()
 second:Show()
 auras.party2 = { buffs = { aura(9) } }
 first.scale, second.scale = 0.8, 0.8
+first.ManaBar.scale, first.HealthBarContainer.scale = 0.8, 0.8
 fire("UI_SCALE_CHANGED")
 flush()
 assert(firstIcon:GetHeight() == 20 and #icons(second, false) == 1)

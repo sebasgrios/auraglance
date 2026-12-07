@@ -318,19 +318,36 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
     local nextFrame = state.nextFrame
     local nextTop = nextFrame and nextFrame:IsVisible() and nextFrame:GetTop()
     local labelHeight = row.numeric and durationHeight or 0
+    local bars = frame.ManaBar
+    if not bars or not bars:IsVisible() then
+        bars = frame.HealthBarContainer
+    end
+    local barLeft, barBottom
+    if bars and bars:IsVisible() then
+        local left, lowerEdge = bars:GetLeft(), bars:GetBottom()
+        if Auras.IsReadable(left) and Auras.IsReadable(lowerEdge) and left and lowerEdge then
+            local ratio = bars:GetEffectiveScale() / scale
+            barLeft, barBottom = left * ratio, lowerEdge * ratio
+        end
+    end
+    local belowLeft = barLeft or row.frameLeft + 44
+    local belowTop = (barBottom or bottom) - margin
     local fitsBelow = Auras.IsReadable(nextTop) and (not nextTop
-        or bottom - margin - row.size - labelHeight >= nextTop * nextFrame:GetEffectiveScale() / scale)
+        or belowTop - row.size - labelHeight >= nextTop * nextFrame:GetEffectiveScale() / scale)
 
     local cellWidth = row.numeric and math.max(row.size, durationWidth) or row.size
+    local screenRight = UIParent and UIParent:GetWidth() * UIParent:GetEffectiveScale() / scale
+    local belowWidth = screenRight and math.min(row.width, screenRight - belowLeft) or row.width
     row.party = true
-    if fitsBelow and bottom >= margin + row.size + labelHeight and row.width >= cellWidth then
-        row.dy = -height - margin
+    if fitsBelow and belowTop >= row.size + labelHeight and belowWidth >= cellWidth then
+        row.left, row.width = belowLeft, belowWidth
+        row.dy = belowTop - bottom - height
     else
         -- The stock member gap can be narrower than a single full-size icon.
         row.left = row.frameRight + gap
         row.dy = -gap
-        if UIParent then
-            local rightSpace = UIParent:GetWidth() * UIParent:GetEffectiveScale() / scale - row.left
+        if screenRight then
+            local rightSpace = screenRight - row.left
             if rightSpace < cellWidth and row.frameLeft - gap >= cellWidth then
                 row.width = math.min(row.width, row.frameLeft - gap)
                 row.left = row.frameLeft - gap - row.width
