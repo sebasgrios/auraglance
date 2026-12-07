@@ -283,7 +283,7 @@ auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
-assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 22)
+assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 21)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
 assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 6 and label.textColor[2] == 0.82)
@@ -348,7 +348,7 @@ controls.numericIndicator:SetValue(true)
 flush()
 local belowIcons = icons(first, false)
 assert(#belowIcons == 5 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
-assert(belowIcons[5].point[4] == 134 and belowIcons[5].point[4] > first:GetWidth())
+assert(belowIcons[5].point[4] == 130 and belowIcons[5].point[4] > first:GetWidth())
 controls.numericIndicator:SetValue(false)
 auras.party1.buffs = { aura(8) }
 flush()

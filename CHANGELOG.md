@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.9 candidate
+## Unreleased · 0.1.10 candidate
+
+- Reduce the gap between buffs with numeric timers by one UI unit.
+
+## 0.1.9 candidate
 
 - Increase duration text to 6 UI units, reduce horizontal buff spacing and increase the gap below the party bars.
 

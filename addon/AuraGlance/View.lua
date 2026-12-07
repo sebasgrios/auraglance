@@ -11,7 +11,7 @@ local hasSecretValues = hasanysecretvalues
 local maxIconSize = 18
 local partyBarGap = 5
 local durationFontSize = 6
-local durationHeight, durationWidth = 9, 22
+local durationHeight, buffDurationWidth, debuffDurationWidth = 9, 21, 22
 local timedIcons = {}
 local durationTicker
 
@@ -283,7 +283,7 @@ local function placeRow(state, unit, row)
     end
     local size = row.size
     local labelHeight = row.numeric and durationHeight or 0
-    local cellWidth = row.numeric and math.max(size, durationWidth) or size
+    local cellWidth = row.numeric and math.max(size, row.harmful and debuffDurationWidth or buffDurationWidth) or size
     local side = (cellWidth - size) / 2
     local step = cellWidth + row.spacing
     local count = 0
@@ -336,7 +336,7 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
     local fitsBelow = Auras.IsReadable(nextTop) and (not nextTop
         or belowTop - row.size - labelHeight >= nextTop * nextFrame:GetEffectiveScale() / scale)
 
-    local cellWidth = row.numeric and math.max(row.size, durationWidth) or row.size
+    local cellWidth = row.numeric and math.max(row.size, buffDurationWidth) or row.size
     local screenRight = UIParent and UIParent:GetWidth() * UIParent:GetEffectiveScale() / scale
     local belowWidth = screenRight and math.min(row.width, screenRight - belowLeft) or row.width
     row.party = true
