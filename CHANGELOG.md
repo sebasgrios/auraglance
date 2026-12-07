@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.15 candidate
+## Unreleased · 0.1.16 candidate
+
+- Use 14-unit compact aura icons with a 3-unit gap between compact buffs.
+
+## 0.1.15 candidate
 
 - Reduce compact aura icons to 16 UI units and keep their bottom corners independent of health text.
 

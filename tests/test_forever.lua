@@ -394,7 +394,7 @@ assert(compactBuff and compactDispel and compactDispel.auraID == 21)
 assert(compactBuff.point[1] == "BOTTOMLEFT" and compactDispel.point[1] == "BOTTOMRIGHT")
 assert(compactBuff.cooldown:IsVisible() and compactDispel.cooldown:IsVisible() and not compactBuff.durationLabel)
 assert(compactBuff.point[5] == compactDispel.point[5])
-assert(compactBuff:GetWidth() == 16 and compactDispel:GetWidth() == 16)
+assert(compactBuff:GetWidth() == 14 and compactDispel:GetWidth() == 14)
 assert(compactBuff.point[4] == 2 and compactDispel.point[4] == -2)
 compact.statusText.rect[1] = secret
 fire("UNIT_AURA", "player")
@@ -442,7 +442,8 @@ local dispels = icons(raidOne, true)
 local buffs = icons(raidOne, false)
 assert(#dispels == 1 and dispels[1].auraID == 11 and #icons(raidTwo, true) == 0)
 assert(#buffs > 1 and buffs[1].point[1] == "BOTTOMLEFT" and buffs[1].point[4] < buffs[2].point[4])
-assert(dispels[1].point[1] == "BOTTOMRIGHT" and dispels[1]:GetHeight() == 16)
+assert(buffs[2].point[4] - buffs[1].point[4] - buffs[1]:GetWidth() == 3)
+assert(dispels[1].point[1] == "BOTTOMRIGHT" and dispels[1]:GetHeight() == 14)
 controls.numericIndicator:SetValue(true)
 flush()
 assert(not ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
@@ -464,7 +465,7 @@ assert(expandedDispels[1].point[4] > expandedDispels[2].point[4])
 local lastBuff = expandedBuffs[#expandedBuffs]
 local lastDispel = expandedDispels[#expandedDispels]
 assert(lastBuff.point[4] + lastBuff:GetWidth() < raidOne:GetWidth() + lastDispel.point[4] - lastDispel:GetWidth())
-raidOne.rect[3], raidOne.rect[4] = 72, 40
+raidOne.rect[3], raidOne.rect[4] = 65, 40
 raidOne.scripts.OnSizeChanged(raidOne)
 flush()
 assert(#icons(raidOne, true) == 3 and #icons(raidOne, false) == 0)

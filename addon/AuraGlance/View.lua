@@ -9,10 +9,11 @@ local margin = 2
 local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
 local maxIconSize = 18
-local maxCompactIconSize = 16
+local maxCompactIconSize = 14
 local partyBarGap = 5
 local durationFontSize = 6
 local durationHeight, buffCellWidth = 9, 21
+local compactBuffGap = 3
 local timedIcons = {}
 local durationTicker
 
@@ -286,6 +287,9 @@ local function placeRow(state, unit, row)
     local size = row.size
     local labelHeight = row.numeric and durationHeight or 0
     local cellWidth = row.harmful and size or math.max(size, buffCellWidth)
+    if not row.party and not row.harmful then
+        cellWidth = size + compactBuffGap
+    end
     local side = (cellWidth - size) / 2
     local step = cellWidth + row.spacing
     local count = 0
