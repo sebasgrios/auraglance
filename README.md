@@ -18,7 +18,7 @@ If there is too little space below a party member, the row can move beside the f
 
 ## Install
 
-1. Extract the `AuraGlance` folder from `AuraGlance-v0.1.18.zip` into Forever's `Interface/AddOns/` directory.
+1. Extract the `AuraGlance` folder from `AuraGlance-v1.0.0.zip` into Forever's `Interface/AddOns/` directory.
 2. Restart the game and enable **AuraGlance** in the AddOns list.
 3. Join a party or raid. Use the **Party** and **Raid** panels to choose which effects to display.
 
@@ -34,4 +34,4 @@ AuraGlance targets **World of Warcraft: Forever**, interface `16001`. It display
 
 ## License
 
-Distribution terms are pending maintainer confirmation for the first release.
+AuraGlance is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, modify and redistribute it for noncommercial purposes, including modified versions. Keep the license terms and required attribution to **Sebastián González Ríos (@sebasgrios)** when redistributing.

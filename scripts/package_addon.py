@@ -2,6 +2,7 @@
 
 import argparse
 import re
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -26,13 +27,21 @@ def build(source: Path, output: Path) -> Path:
 
     # Read all inputs before opening a destination that might already exist.
     members = [(name, (source / name).read_bytes()) for name in (manifest.name, *files)]
+    members.append(("LICENSE", (ROOT / "LICENSE").read_bytes()))
     output.mkdir(parents=True, exist_ok=True)
     artifact = output / f"{ADDON}-v{versions[0]}.zip"
-    with ZipFile(artifact, "w") as archive:
-        for name, content in members:
-            entry = ZipInfo(f"{ADDON}/{name}")
-            entry.external_attr = 0o100644 << 16
-            archive.writestr(entry, content, compress_type=ZIP_DEFLATED)
+    with TemporaryDirectory(dir=output) as temporary_dir:
+        candidate = Path(temporary_dir) / artifact.name
+        with ZipFile(candidate, "w") as archive:
+            for name, content in members:
+                entry = ZipInfo(f"{ADDON}/{name}")
+                entry.external_attr = 0o100644 << 16
+                archive.writestr(entry, content, compress_type=ZIP_DEFLATED)
+        with ZipFile(candidate) as archive:
+            bad_entry = archive.testzip()
+            if bad_entry is not None:
+                raise ValueError(f"ZIP verification failed for {bad_entry}")
+        candidate.replace(artifact)
     return artifact
 
 

@@ -8,7 +8,7 @@ From the repository root, with Node 24, Python 3.11+ and `lua5.1`/`luac5.1` avai
 npm ci --cache /tmp/auraglance-npm
 OPENSPEC_TELEMETRY=0 npm run check
 npm run package
-unzip -t dist/AuraGlance-v0.1.18.zip
+unzip -t dist/AuraGlance-v1.0.0.zip
 ```
 
 The check runs OpenSpec in strict mode, three Python packaging tests, Lua 5.1 syntax checks and the simulated client fixture. The fixture checks settings and defaults, a solo player, standard and compact parties, grouped and ungrouped raid frame bindings, a simulated 40-member raid, filtered dispels, talent/spellbook changes, resizing, stack and duration updates, tooltip ownership, pooling, combat deferral, inaccessible aura data and roster/conversion cleanup. It verifies that repeated aura events for one member are coalesced and do not read other units.
@@ -31,6 +31,4 @@ All scenarios below await real-client validation. Record the ZIP or commit, loca
 
 ## Distribution
 
-On an owner-triggered run from canonical `main`, CI uploads a ZIP candidate once the shared checks succeed. Verify that same artifact in the Forever client and keep the manifest, changelog and approved `v<version>` Git tag in sync. After the owner approves a release, attach the verified ZIP to GitHub Releases and upload it to the AuraGlance CurseForge project for the confirmed Forever game version. Use the same ZIP bytes on both platforms. Keep publication manual until a project ID, account permissions and a release workflow are confirmed. Confirm standalone distribution terms with the owner before public release.
-
-This candidate has no published tag, CurseForge project binding or automated deployment.
+On an owner-triggered run from canonical `main`, CI uploads a ZIP candidate once the shared checks succeed. Verify that same artifact in the Forever client and keep the manifest, changelog and approved `v<version>` Git tag in sync. After the owner approves a release, attach the verified ZIP to GitHub Releases and upload it to the AuraGlance CurseForge project for the confirmed Forever game version. Use the same ZIP bytes on both platforms. Keep publication manual until a project ID, account permissions and a release workflow are confirmed. AuraGlance uses the PolyForm Noncommercial License 1.0.0. The release ZIP includes the license and attribution notice.
