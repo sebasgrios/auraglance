@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.8 candidate
+## Unreleased · 0.1.9 candidate
+
+- Increase duration text to 6 UI units, reduce horizontal buff spacing and increase the gap below the party bars.
+
+## 0.1.8 candidate
 
 - Reduce the duration text from 7 to 5 UI units.
 

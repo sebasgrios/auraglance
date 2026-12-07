@@ -9,8 +9,8 @@ local margin = 2
 local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
 local maxIconSize = 18
-local partyBarGap = 4
-local durationFontSize = 5
+local partyBarGap = 5
+local durationFontSize = 6
 local durationHeight, durationWidth = 9, 22
 local timedIcons = {}
 local durationTicker
@@ -380,14 +380,14 @@ function View.Render(state, unit, options)
     row.numeric, row.harmful, row.party = numeric, false, false
     row.frameLeft, row.frameRight = left, left + width
     row.left, row.width = left, width
-    local buffSize, buffSpacing = nativeAuraMetrics(BuffFrame, scale)
+    local buffSize = nativeAuraMetrics(BuffFrame, scale)
     if state.kind == "party" then
         if options.partyBuffs then
             local pet = frame.PetFrame
             addBlocker(state, frame.AuraFrameContainer, scale)
             addBlocker(state, pet, scale)
             addBlocker(state, pet and pet.AuraFrameContainer, scale)
-            row.size, row.spacing = buffSize, buffSpacing
+            row.size, row.spacing = buffSize, 0
             buffCount = placePartyRow(state, unit, row, bottom, height, scale)
         end
     else
@@ -416,7 +416,7 @@ function View.Render(state, unit, options)
             or state.kind == "compactParty" and options.partyBuffs
         local occupied = debuffCount > 0 and debuffSize + labelHeight + margin or 0
         if buffsEnabled and buffSize + offset + margin + occupied <= height then
-            row.harmful, row.size, row.spacing = false, buffSize, buffSpacing
+            row.harmful, row.size, row.spacing = false, buffSize, 0
             row.bottom, row.dy = bottom + height - margin - buffSize, -margin
             buffCount = placeRow(state, unit, row)
         end
