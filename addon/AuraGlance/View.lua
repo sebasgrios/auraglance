@@ -371,7 +371,7 @@ function View.Render(state, unit, options)
     end
 
     local scale = frame:GetEffectiveScale()
-    local numeric = state.kind ~= "raid" and options.numericIndicator and C_Timer.NewTicker and GetTime
+    local numeric = state.kind == "party" and options.numericIndicator and C_Timer.NewTicker and GetTime
     local labelHeight = numeric and durationHeight or 0
     local buffCount, debuffCount = 0, 0
     state.blockerCount, state.blockedGeometry = 0, false
@@ -404,21 +404,38 @@ function View.Render(state, unit, options)
         local offset = margin + powerHeight + labelHeight
         row.left, row.width = left + margin, width - 2 * margin
         local debuffSize = 0
-        if state.kind == "raid" and options.raidDispels then
-            debuffSize, row.spacing = nativeAuraMetrics(DebuffFrame, scale)
+        if options.raidDispels then
+            local debuffSpacing
+            debuffSize, debuffSpacing = nativeAuraMetrics(DebuffFrame, scale)
+            if state.kind == "compactParty" and options.raidBuffs then
+                local sharedSize = math.floor((height - offset - 2 * margin) / 2)
+                if sharedSize >= 10 then
+                    buffSize = math.min(buffSize, sharedSize)
+                    debuffSize = math.min(debuffSize, sharedSize)
+                end
+            end
             if debuffSize + offset + margin <= height then
-                row.harmful, row.size = true, debuffSize
+                row.harmful, row.size, row.spacing = true, debuffSize, debuffSpacing
                 row.bottom, row.dy = bottom + offset, offset
                 debuffCount = placeRow(state, unit, row)
             end
         end
-        local buffsEnabled = state.kind == "raid" and options.raidBuffs
-            or state.kind == "compactParty" and options.partyBuffs
         local occupied = debuffCount > 0 and debuffSize + labelHeight + margin or 0
-        if buffsEnabled and buffSize + offset + margin + occupied <= height then
+        if options.raidBuffs and buffSize + offset + margin + occupied <= height then
             row.harmful, row.size, row.spacing = false, buffSize, 0
             row.bottom, row.dy = bottom + height - margin - buffSize, -margin
             buffCount = placeRow(state, unit, row)
+            if buffCount == 0 and state.kind == "compactParty" and frame.name and frame.name:IsVisible() then
+                local nameBottom = frame.name:GetBottom()
+                if Auras.IsReadable(nameBottom) and nameBottom then
+                    local nameBottomInFrame = nameBottom * frame.name:GetEffectiveScale() / scale
+                    local rowTop = nameBottomInFrame - margin
+                    if rowTop < row.bottom + buffSize and rowTop - buffSize >= bottom + offset + occupied then
+                        row.bottom, row.dy = rowTop - buffSize, rowTop - bottom - height
+                        buffCount = placeRow(state, unit, row)
+                    end
+                end
+            end
         end
     end
     hideFrom(state.buffs, buffCount + 1, state.visibleBuffs)

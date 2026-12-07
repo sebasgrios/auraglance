@@ -372,14 +372,41 @@ PartyFrame:Layout()
 flush()
 assert(firstIcon.point[4] == 146 and firstIcon.point[5] == -26)
 
--- Stock compact party style stays governed by the party options.
+-- Raid-style party frames use raid options, including the personal dispel filter.
 PartyFrame.children[2].visible = false
 first:Hide()
 CompactPartyFrame:Show()
-auras.player = { buffs = { aura(20) } }
+auras.player = { buffs = { aura(20) }, debuffs = { aura(21, "Poison"), aura(22, "Magic") } }
+controls.partyBuffs:SetValue(false)
+controls.numericIndicator:SetValue(true)
 fire("GROUP_ROSTER_UPDATE")
 flush()
+local compactBuff, compactDispel = icons(compact, false)[1], icons(compact, true)[1]
+assert(compactBuff and compactDispel and compactDispel.auraID == 21)
+assert(compactBuff.point[1] == "TOPRIGHT" and compactDispel.point[1] == "BOTTOMRIGHT")
+assert(compactBuff.cooldown:IsVisible() and compactDispel.cooldown:IsVisible() and not compactBuff.durationLabel)
+assert(compactBuff:GetHeight() + compactDispel:GetHeight() <= compact:GetHeight())
+knownDispels = { Magic = true }
+fire("SPELLS_CHANGED")
+flush()
+assert(icons(compact, true)[1].auraID == 22)
+knownDispels = { Poison = true }
+controls.raidBuffs:SetValue(false)
+flush()
+assert(#icons(compact, false) == 0 and icons(compact, true)[1].auraID == 21)
+controls.raidDispels:SetValue(false)
+controls.raidBuffs:SetValue(true)
+flush()
 assert(#icons(compact, false) == 1 and #icons(compact, true) == 0)
+compact.name = CreateFrame("FontString", nil, compact)
+compact.name.rect = { 0, 27, 96, 9 }
+compact.name.stringWidth, compact.name.justify = 96, "LEFT"
+fire("UNIT_NAME_UPDATE", "player")
+flush()
+assert(#icons(compact, false) == 1 and icons(compact, false)[1].point[5] == -11)
+controls.raidDispels:SetValue(true)
+controls.numericIndicator:SetValue(false)
+controls.partyBuffs:SetValue(true)
 
 -- Conversion and personal dispels. Other categories are excluded by the native filter.
 raid = true

@@ -28,12 +28,16 @@ local function getUnit(state)
     end
     local isRaid = IsInRaid()
     local inParty = unit == "player" or unit:match("^party[1-4]$")
-    if state.kind == "raid" then
-        if not (isRaid and unit:match("^raid%d+$") and (database.raidBuffs or database.raidDispels)) then
+    if state.kind == "party" then
+        if isRaid or not (IsInGroup() and database.partyBuffs and inParty) then
             return nil
         end
-    elseif isRaid or not (IsInGroup() and database.partyBuffs and inParty) then
-        return nil
+    else
+        local validMember = state.kind == "raid" and isRaid and unit:match("^raid%d+$")
+            or state.kind == "compactParty" and not isRaid and IsInGroup() and inParty
+        if not (validMember and (database.raidBuffs or database.raidDispels)) then
+            return nil
+        end
     end
     local exists = UnitExists(unit)
     if not Auras.IsReadable(exists) or not exists then
@@ -102,8 +106,11 @@ local function trackCompact(frame)
     local parent = frame:GetParent()
     local name = frame:GetName()
     if parent == CompactPartyFrame and parent then
-        if name and name:match("^CompactPartyFrameMember%d+$") then
-            track(frame, "compactParty")
+        for _, member in ipairs(parent.memberUnitFrames or {}) do
+            if frame == member then
+                track(frame, "compactParty")
+                break
+            end
         end
     elseif parent and CompactRaidFrameContainer and (parent == CompactRaidFrameContainer
         or parent:GetParent() == CompactRaidFrameContainer) then
@@ -187,7 +194,7 @@ end
 
 local function refreshRaid()
     for _, state in pairs(states) do
-        if state.kind == "raid" then
+        if state.kind ~= "party" then
             dirty[state] = true
         end
     end

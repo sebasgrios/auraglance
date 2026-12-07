@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.11 candidate
+## Unreleased · 0.1.12 candidate
+
+- Apply Raid settings to raid-style party frames and fit buffs and eligible debuffs inside compact member frames.
+
+## 0.1.11 candidate
 
 - Rename the duration display option to Remaining time and use the same buff spacing in both modes.
 - Group settings under Party and Raid. Numeric timers apply only to Party.
