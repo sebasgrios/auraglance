@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased · 0.1.1 candidate
+## Unreleased · 0.1.2 candidate
+
+- Match the native player aura size and respect the party frame gap.
+- Keep activation, visibility and the indicator mode in the options, with automatic Spanish and English labels.
+
+## 0.1.1 candidate
 
 - Add the Indicador checkbox for durations centered below icons or a circular cooldown inside each icon.
 - Reserve space for duration labels and hide the native cooldown's overlaid numbers.

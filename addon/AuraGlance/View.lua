@@ -5,10 +5,9 @@ local View = {}
 addon.View = View
 
 local scratchAuras = {}
-local margin, partyMargin = 2, 1
-local minimumSize = 6
+local margin = 2
 local hasSecretValues = hasanysecretvalues
-local durationHeight, durationWidth = 9, 18
+local durationHeight, durationWidth = 9, 28
 local timedIcons = {}
 local durationTicker
 
@@ -248,61 +247,96 @@ local function isBlocked(state, left, bottom, right, top)
     return false
 end
 
-local function availablePartyHeight(nextFrame, bottom, scale)
-    if nextFrame and nextFrame:IsVisible() then
-        local nextTop = nextFrame:GetTop()
-        if not Auras.IsReadable(nextTop) then
-            return 0
-        end
-        if nextTop then
-            return bottom - nextTop * nextFrame:GetEffectiveScale() / scale - 2 * partyMargin
-        end
+-- The native aura texture is 30x30. Read the actual player icon and
+-- convert its effective scale to the coordinate space of the member frame.
+local function nativeAuraMetrics(native, scale)
+    local container = native and native.AuraContainer
+    local button = native and native.auraFrames and native.auraFrames[1]
+    local icon = button and button.Icon
+    local containerScale = container and container:GetEffectiveScale() or UIParent and UIParent:GetEffectiveScale() or scale
+    local iconSize = icon and icon:GetWidth()
+    local size
+    if Auras.IsReadable(iconSize) and iconSize and iconSize > 0 then
+        size = iconSize * icon:GetEffectiveScale() / scale
+    else
+        size = 30 * (container and container.iconScale or 1) * containerScale / scale
     end
-    return bottom - 2 * partyMargin
+    local padding = container and container.iconPadding or 2
+    return size, padding * containerScale / scale
 end
 
--- Collect at most the number of unoccupied slots. Reuse coordinates between
--- updates and discard remaining auras once the visible row is full.
-local function placeRow(state, unit, options, size, offset, harmful, left, bottom, width, height, numeric)
+-- Collect only as many auras as fit into unoccupied cells.
+local function placeRow(state, unit, row)
     if state.blockedGeometry then
         return 0
     end
-    local root = state.root
-    local party = state.kind == "party"
-    local anchor = party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "TOPRIGHT"
-    local cellWidth = numeric and math.max(size, durationWidth) or size
+    local size = row.size
+    local labelHeight = row.numeric and durationHeight or 0
+    local cellWidth = row.numeric and math.max(size, durationWidth) or size
     local side = (cellWidth - size) / 2
-    local labelHeight = numeric and durationHeight or 0
-    local step = cellWidth + options.spacing
-    local inset = party and 0 or margin
-    local limit = harmful and options.maxDebuffs or options.maxBuffs
-    local slots = state.slots
+    local step = cellWidth + row.spacing
     local count = 0
-    local y = party and (bottom - partyMargin - size + offset)
-        or harmful and (bottom + offset) or (bottom + height - margin - size)
 
-    for column = 0, math.floor((width - 2 * inset - cellWidth) / step) do
-        local x = party and left + side + column * step or left + width - inset - size - side - column * step
+    for column = 0, math.floor((row.width - cellWidth) / step) do
+        local x = row.party and row.left + side + column * step
+            or row.left + row.width - size - side - column * step
         local right = x + size
-        if not isBlocked(state, x, y, right, y + size)
-            and (not numeric or not isBlocked(state, x - side, y - labelHeight, right + side, y)) then
+        if not isBlocked(state, x, row.bottom, right, row.bottom + size)
+            and (not row.numeric or not isBlocked(state, x - side, row.bottom - labelHeight, right + side, row.bottom)) then
             count = count + 1
-            slots[count] = party and x - left or right - left - width
-            if count == limit then
-                break
-            end
+            state.slots[count] = row.party and x - row.frameLeft or right - row.frameRight
         end
     end
 
+    local harmful = row.harmful
     local filter = harmful and Auras.PersonalDispels or Auras.Helpful
     count = Auras.Collect(unit, filter, count, scratchAuras)
     local icons = harmful and state.debuffs or state.buffs
-    local dy = party and (-height - partyMargin + offset) or harmful and offset or -margin
+    local anchor = row.party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "TOPRIGHT"
     for index = 1, count do
-        showIcon(root, icons, index, unit, scratchAuras[index], size, anchor, slots[index], dy, harmful, numeric)
+        showIcon(state.root, icons, index, unit, scratchAuras[index], size, anchor, state.slots[index], row.dy,
+            harmful, row.numeric)
         scratchAuras[index] = nil
     end
     return count
+end
+
+local function placePartyRow(state, unit, row, bottom, height, scale)
+    local frame = state.native
+    local parent = frame:GetParent()
+    local gap = parent and parent.spacing or 10
+    local nextFrame = state.nextFrame
+    local nextTop = nextFrame and nextFrame:IsVisible() and nextFrame:GetTop()
+    local labelHeight = row.numeric and durationHeight or 0
+    local fitsBelow = Auras.IsReadable(nextTop) and (not nextTop
+        or bottom - gap - row.size - labelHeight >= nextTop * nextFrame:GetEffectiveScale() / scale)
+    local container = frame.AuraFrameContainer
+    local nativeLeft = container and container:GetLeft()
+    local inset = Auras.IsReadable(nativeLeft) and nativeLeft
+        and math.max(0, nativeLeft * container:GetEffectiveScale() / scale - row.frameLeft) or 48
+
+    local cellWidth = row.numeric and math.max(row.size, durationWidth) or row.size
+    row.party = true
+    if fitsBelow and bottom >= gap + row.size + labelHeight and row.width - inset >= cellWidth then
+        row.left = row.frameLeft + inset
+        row.width = row.frameRight - row.left
+        row.dy = -height - gap
+    else
+        -- The stock member gap can be narrower than a single full-size icon.
+        row.left = row.frameRight + gap
+        row.dy = -gap
+        if UIParent then
+            local rightSpace = UIParent:GetWidth() * UIParent:GetEffectiveScale() / scale - row.left
+            if rightSpace < cellWidth and row.frameLeft - gap >= cellWidth then
+                row.width = math.min(row.width, row.frameLeft - gap)
+                row.left = row.frameLeft - gap - row.width
+            else
+                row.width = math.min(row.width, rightSpace)
+            end
+        end
+    end
+    row.bottom = bottom + height + row.dy - row.size
+    return placeRow(state, unit, row)
 end
 
 function View.Render(state, unit, options)
@@ -315,26 +349,24 @@ function View.Render(state, unit, options)
     end
 
     local scale = frame:GetEffectiveScale()
-    local size = options.iconSize
     local numeric = options.numericIndicator and C_Timer.NewTicker and GetTime
     local labelHeight = numeric and durationHeight or 0
     local buffCount, debuffCount = 0, 0
     state.blockerCount, state.blockedGeometry = 0, false
+    local row = state.row or {}
+    state.row = row
+    row.numeric, row.harmful, row.party = numeric, false, false
+    row.frameLeft, row.frameRight = left, left + width
+    row.left, row.width = left, width
+    local buffSize, buffSpacing = nativeAuraMetrics(BuffFrame, scale)
     if state.kind == "party" then
-        local pet = frame.PetFrame
-        addBlocker(state, frame.AuraFrameContainer, scale)
-        addBlocker(state, pet, scale)
-        addBlocker(state, pet and pet.AuraFrameContainer, scale)
-        local available = availablePartyHeight(state.nextFrame, bottom, scale)
-        local rise = numeric and math.min(durationHeight, math.max(0, size + labelHeight - available)) or 0
-        if rise > 0 then
-            addBlocker(state, frame.Portrait, scale)
-            addBlocker(state, frame.HealthBarContainer, scale)
-            addBlocker(state, frame.ManaBar, scale)
-        end
-        size = math.min(size, width, math.floor(available + rise - labelHeight))
-        if options.partyBuffs and size >= minimumSize then
-            buffCount = placeRow(state, unit, options, size, rise, false, left, bottom, width, height, numeric)
+        if options.partyBuffs then
+            local pet = frame.PetFrame
+            addBlocker(state, frame.AuraFrameContainer, scale)
+            addBlocker(state, pet, scale)
+            addBlocker(state, pet and pet.AuraFrameContainer, scale)
+            row.size, row.spacing = buffSize, buffSpacing
+            buffCount = placePartyRow(state, unit, row, bottom, height, scale)
         end
     else
         addBlocker(state, frame.name, scale, true)
@@ -348,16 +380,23 @@ function View.Render(state, unit, options)
             return
         end
         local offset = margin + powerHeight + labelHeight
-        size = math.min(size, math.floor(width / 4), math.floor(height - offset - margin))
-        if size >= minimumSize then
-            if state.kind == "raid" and options.raidDispels then
-                debuffCount = placeRow(state, unit, options, size, offset, true, left, bottom, width, height, numeric)
+        row.left, row.width = left + margin, width - 2 * margin
+        local debuffSize = 0
+        if state.kind == "raid" and options.raidDispels then
+            debuffSize, row.spacing = nativeAuraMetrics(DebuffFrame, scale)
+            if debuffSize + offset + margin <= height then
+                row.harmful, row.size = true, debuffSize
+                row.bottom, row.dy = bottom + offset, offset
+                debuffCount = placeRow(state, unit, row)
             end
-            local buffsEnabled = state.kind == "raid" and options.raidBuffs
-                or state.kind == "compactParty" and options.partyBuffs
-            if buffsEnabled and (debuffCount == 0 or 2 * size + options.spacing + offset + margin + labelHeight <= height) then
-                buffCount = placeRow(state, unit, options, size, 0, false, left, bottom, width, height, numeric)
-            end
+        end
+        local buffsEnabled = state.kind == "raid" and options.raidBuffs
+            or state.kind == "compactParty" and options.partyBuffs
+        local occupied = debuffCount > 0 and debuffSize + labelHeight + margin or 0
+        if buffsEnabled and buffSize + offset + margin + occupied <= height then
+            row.harmful, row.size, row.spacing = false, buffSize, buffSpacing
+            row.bottom, row.dy = bottom + height - margin - buffSize, -margin
+            buffCount = placeRow(state, unit, row)
         end
     end
     hideFrom(state.buffs, buffCount + 1, state.visibleBuffs)

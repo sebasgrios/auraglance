@@ -1,6 +1,7 @@
 local timers, created, reads = {}, {}, {}
 local grouped, raid, combat, editing, restricted = false, false, false, false, false
 local now, ticker = 50
+local gameLocale = "esES"
 local knownDispels = { Poison = true }
 local unavailable, auras, connected = {}, {}, {}
 local calls = { checks = 0, sliders = 0 }
@@ -23,6 +24,8 @@ function frame:GetName() return self.nameString end
 function frame:GetRect() return unpack(self.rect) end
 function frame:GetTop() return self.rect[2] + self.rect[4] end
 function frame:GetHeight() return self.rect[4] end
+function frame:GetWidth() return self.rect[3] end
+function frame:GetLeft() return self.rect[1] end
 function frame:GetEffectiveScale() return self.scale or 1 end
 function frame:GetStringWidth() return self.stringWidth end
 function frame:GetJustifyH() return self.justify end
@@ -86,7 +89,7 @@ function UnitIsConnected(unit) return connected[unit] ~= false end
 
 WOW_PROJECT_ID, WOW_PROJECT_CAMELOT = 18, 18
 function GetTime() return now end
-function GetLocale() return "esES" end
+function GetLocale() return gameLocale end
 C_Timer = {
     After = function(_, callback) timers[#timers + 1] = callback end,
     NewTicker = function(_, callback)
@@ -137,6 +140,20 @@ function GameTooltip:Hide() self.owner = nil end
 function GameTooltip:SetUnitBuffByAuraInstanceID(unit, id, filter) self.aura = { unit, id, filter } end
 GameTooltip.SetUnitDebuffByAuraInstanceID = GameTooltip.SetUnitBuffByAuraInstanceID
 
+local function nativeAuraFrame(scale, padding)
+    local native = CreateFrame("Frame")
+    native.AuraContainer = CreateFrame("Frame", nil, native)
+    native.AuraContainer.iconPadding = padding
+    local button = CreateFrame("Frame", nil, native.AuraContainer)
+    button.Icon = button:CreateTexture()
+    button.Icon.rect, button.Icon.scale = { 0, 0, 30, 30 }, scale
+    native.auraFrames = { button }
+    return native
+end
+
+BuffFrame = nativeAuraFrame(1, 2)
+DebuffFrame = nativeAuraFrame(0.9, 3)
+
 local controls = {}
 Settings = {
     VarType = { Number = "number", Boolean = "boolean" },
@@ -152,16 +169,12 @@ Settings = {
         return setting
     end,
     CreateCheckbox = function() calls.checks = calls.checks + 1 end,
-    CreateSlider = function() calls.sliders = calls.sliders + 1 end,
-    CreateSliderOptions = function() return { SetLabelFormatter = function() end } end,
-    RegisterInitializer = function(category, initializer) calls.reset = initializer end,
 }
-MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
-function CreateSettingsButtonInitializer(_, _, callback) return callback end
 
 PartyFrame = CreateFrame("Frame", "PartyFrame")
 function PartyFrame:GetPartyMemberFrame(index) return self.children[index] end
 function PartyFrame:Layout() end
+PartyFrame.spacing = 10
 local first = CreateFrame("Button", "PartyFirst", PartyFrame)
 local second = CreateFrame("Button", "PartySecond", PartyFrame)
 first.rect, first.unit = { 20, 200, 120, 53 }, "party1"
@@ -173,6 +186,7 @@ local raidTwo = CreateFrame("Button", "CompactRaidFrame2", CompactRaidFrameConta
 local group = CreateFrame("Frame", "CompactRaidGroup1", CompactRaidFrameContainer)
 local raidThree = CreateFrame("Button", "CompactRaidGroup1Member1", group)
 local pet = CreateFrame("Button", "CompactRaidFrame3", CompactRaidFrameContainer)
+raidOne.rect, raidTwo.rect = { 0, 0, 112, 80 }, { 0, 0, 96, 45 }
 raidOne.frameType, raidTwo.frameType, pet.frameType = "raid", "raid", "pet"
 function CompactRaidFrameContainer:ApplyToFrames(_, callback)
     callback(raidOne)
@@ -238,11 +252,9 @@ fire("ADDON_LOADED", "AuraGlance")
 fire("PLAYER_ENTERING_WORLD")
 flush()
 assert(#reads == 0)
-assert(AuraGlanceDB.iconSize == 24 and AuraGlanceDB.spacing == 1)
-assert(calls.category == "AuraGlance" and calls.checks == 5 and calls.sliders == 4)
-calls.reset()
-flush()
-assert(AuraGlanceDB.iconSize == 13)
+assert(AuraGlanceDB.iconSize == nil and AuraGlanceDB.spacing == nil)
+assert(calls.category == "AuraGlance" and calls.checks == 5 and calls.sliders == 0)
+assert(controls.enabled.label == "Activar AuraGlance" and controls.raidBuffs.label == "Mostrar beneficios de la banda")
 
 -- Default party gap, native text/countdown and hover without mouse clicks.
 grouped = true
@@ -251,10 +263,10 @@ auras.party2 = { buffs = { aura(9) } }
 fire("GROUP_ROSTER_UPDATE")
 flush()
 local firstIcons = icons(first, false)
-assert(#firstIcons == 8 and #icons(second, false) == 1)
+assert(#firstIcons == 3 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
-assert(firstIcon:GetHeight() == 8)
-assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[5] == -54)
+assert(firstIcon:GetHeight() == 30 and firstIcons[2].point[4] - firstIcon.point[4] == 32)
+assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
 assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
 assert(firstIcon.cooldown.hideNumbers and not firstIcon.durationLabel)
@@ -270,7 +282,7 @@ assert(label:IsVisible() and label.text == "40s")
 assert(label.point[1] == "TOP" and label.point[2] == firstIcon and label.point[3] == "BOTTOM")
 assert(label.point[4] == 0 and label.point[5] == 0)
 assert(numericIcons[2].durationLabel.text == "2m" and numericIcons[3].durationLabel.text == "2h")
-assert(first.rect[2] + first.rect[4] + firstIcon.point[5] - firstIcon:GetHeight() - 9 > second:GetTop())
+assert(firstIcon.point[4] == first:GetWidth() + PartyFrame.spacing)
 now, reads = 51, {}
 ticker.tick()
 assert(label.text == "39s" and #reads == 0)
@@ -291,7 +303,7 @@ fire("UNIT_AURA", "party1")
 assert(#timers == 1)
 flush()
 assertAllReads("party1", true)
-assert(#reads == 8)
+assert(#reads == 3)
 assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
 
 auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
@@ -304,13 +316,23 @@ auras.party2 = nil
 second:Hide()
 fire("GROUP_ROSTER_UPDATE")
 flush()
-assert(firstIcon:GetHeight() == 13 and #icons(second, false) == 0)
+assert(firstIcon:GetHeight() == 30 and #icons(second, false) == 0)
+assert(firstIcon.point[4] == 48 and firstIcon.point[5] == -63)
+first.AuraFrameContainer = CreateFrame("Frame", nil, first)
+first.AuraFrameContainer.rect = { 72, 210, 0, 0 }
+PartyFrame:Layout()
+flush()
+assert(firstIcon.point[4] == 52 and firstIcon.point[5] == -63)
 second:Show()
 auras.party2 = { buffs = { aura(9) } }
 first.scale, second.scale = 0.8, 0.8
 fire("UI_SCALE_CHANGED")
 flush()
-assert(firstIcon:GetHeight() == 8 and #icons(second, false) == 1)
+assert(firstIcon:GetHeight() * first:GetEffectiveScale() == 30 and #icons(second, false) == 1)
+PartyFrame.spacing = 26
+PartyFrame:Layout()
+flush()
+assert(firstIcon.point[4] == 146 and firstIcon.point[5] == -26)
 
 -- Stock compact party style stays governed by the party options.
 PartyFrame.children[2].visible = false
@@ -336,7 +358,7 @@ local dispels = icons(raidOne, true)
 local buffs = icons(raidOne, false)
 assert(#dispels == 1 and dispels[1].auraID == 11 and #icons(raidTwo, true) == 0)
 assert(#buffs > 1 and buffs[1].point[1] == "TOPRIGHT" and buffs[1].point[4] > buffs[2].point[4])
-assert(dispels[1].point[1] == "BOTTOMRIGHT")
+assert(dispels[1].point[1] == "BOTTOMRIGHT" and dispels[1]:GetHeight() == 27)
 controls.numericIndicator:SetValue(true)
 flush()
 assert(dispels[1].durationLabel:IsVisible() and not dispels[1].cooldown:IsVisible())
@@ -352,7 +374,7 @@ fire("SPELLS_CHANGED")
 flush()
 assert(#icons(raidOne, true) == 3 and #icons(raidTwo, true) == 1)
 
-raidOne.rect[4] = 18
+raidOne.rect[4] = 40
 raidOne.scripts.OnSizeChanged(raidOne)
 flush()
 assert(#icons(raidOne, true) == 3 and #icons(raidOne, false) == 0)
@@ -363,7 +385,7 @@ assert(#icons(raidOne, true) == 0 and #icons(raidOne, false) > 0)
 
 -- Native occupied text prevents rendering on top of it.
 raidTwo.name = CreateFrame("FontString", nil, raidTwo)
-raidTwo.name.rect = { 2, 22, 92, 12 }
+raidTwo.name.rect = { 2, 25, 92, 12 }
 raidTwo.name.stringWidth, raidTwo.name.justify = 92, "LEFT"
 fire("UNIT_NAME_UPDATE", "raid2")
 flush()
@@ -421,7 +443,7 @@ assert(#icons(raidOne, false) > 0)
 controls.enabled:SetValue(false)
 flush()
 assert(#icons(raidOne, false) == 0 and #icons(newRaidFrame, false) == 0)
-calls.reset()
+controls.enabled:SetValue(true)
 flush()
 assert(#icons(newRaidFrame, false) == 1)
 
@@ -468,5 +490,10 @@ assert(loadfile("addon/AuraGlance/Forever.lua"))("AuraGlance", addon)
 WOW_PROJECT_ID, C_UnitAuras = 18, nil
 assert(loadfile("addon/AuraGlance/Forever.lua"))("AuraGlance", addon)
 assert(#created == framesBefore)
+
+gameLocale = "enUS"
+assert(loadfile("addon/AuraGlance/Options.lua"))("AuraGlance", addon)
+addon.RegisterOptions(AuraGlanceDB, function() end)
+assert(controls.enabled.label == "Enable AuraGlance" and controls.numericIndicator.label == "Indicator")
 
 print("Forever fixture passed (native settings, party, compact party, raid, dispels, restrictions and cleanup)")

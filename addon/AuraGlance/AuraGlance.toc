@@ -1,7 +1,9 @@
 ## Interface: 16001
 ## Title: AuraGlance
 ## Notes: Buffs and personal dispels for World of Warcraft: Forever
-## Version: 0.1.1
+## Notes-esES: Beneficios y disipaciones personales para World of Warcraft: Forever
+## Notes-esMX: Beneficios y disipaciones personales para World of Warcraft: Forever
+## Version: 0.1.2
 ## SavedVariables: AuraGlanceDB
 
 Auras.lua

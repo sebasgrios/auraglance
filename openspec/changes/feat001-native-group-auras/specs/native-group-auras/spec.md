@@ -12,7 +12,7 @@ The addon SHALL render readable active buff icons on visible native party member
 #### Scenario: Party spacing is constrained
 
 - **WHEN** there is limited vertical space below a portrait
-- **THEN** the row fits the available gap or hides if a readable icon cannot fit
+- **THEN** the row uses the side of the portrait and retains the native player aura size
 
 ### Requirement: Personal raid dispels
 
@@ -30,12 +30,12 @@ The addon SHALL display raid buffs at the upper right and harmful auras eligible
 
 ### Requirement: Native settings and lifecycle
 
-The addon SHALL support its visibility and size settings through Blizzard's addon settings and clear stale visuals on native frame reuse or loss of readable data.
+The addon SHALL support its activation, visibility and indicator settings through Blizzard's addon settings and clear stale visuals on native frame reuse or loss of readable data.
 
-#### Scenario: Disable and restore defaults
+#### Scenario: Disable and re-enable
 
-- **WHEN** the user disables the addon and then restores defaults
-- **THEN** the addon clears its overlays and repopulates visible member frames using default values
+- **WHEN** the user disables the addon and then re-enables it
+- **THEN** the addon clears its overlays and repopulates visible member frames using the saved visibility options
 
 #### Scenario: Choose the duration indicator
 
