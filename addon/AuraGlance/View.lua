@@ -7,7 +7,11 @@ addon.View = View
 local scratchAuras = {}
 local margin = 2
 local hasSecretValues = hasanysecretvalues
-local durationHeight, durationWidth = 9, 28
+local _, durationFontSize
+if GameFontNormalSmall then
+    _, durationFontSize = GameFontNormalSmall:GetFont()
+end
+local durationHeight, durationWidth = math.ceil(durationFontSize or 10) + 2, 28
 local timedIcons = {}
 local durationTicker
 
@@ -21,15 +25,21 @@ local function updateDuration(icon, now)
 
     local format, amount
     if seconds >= 5400 then
-        format, amount = HOUR_ONELETTER_ABBR or "%dh", math.ceil(seconds / 3600)
+        format, amount = HOUR_ONELETTER_ABBR or "%d h", math.ceil(seconds / 3600)
     elseif seconds >= 90 then
-        format, amount = MINUTE_ONELETTER_ABBR or "%dm", math.ceil(seconds / 60)
+        format, amount = MINUTE_ONELETTER_ABBR or "%d m", math.ceil(seconds / 60)
     else
-        format, amount = SECOND_ONELETTER_ABBR or "%ds", math.ceil(seconds)
+        format, amount = SECOND_ONELETTER_ABBR or "%d s", math.ceil(seconds)
     end
     if icon.durationFormat ~= format or icon.durationAmount ~= amount then
         icon.durationLabel:SetText(string.format(format, amount))
         icon.durationFormat, icon.durationAmount = format, amount
+    end
+    local warning = BUFF_DURATION_WARNING_TIME and seconds < BUFF_DURATION_WARNING_TIME
+    local color = warning and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
+    if color and icon.durationColor ~= color then
+        icon.durationLabel:SetTextColor(color.r, color.g, color.b)
+        icon.durationColor = color
     end
 end
 
@@ -58,10 +68,6 @@ end
 local function showDurationLabel(icon, expiration, rate)
     if not icon.durationLabel then
         local label = icon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        local face = label:GetFont()
-        if face then
-            label:SetFont(face, 8, "OUTLINE")
-        end
         label:SetPoint("TOP", icon, "BOTTOM", 0, 0)
         icon.durationLabel = label
     end

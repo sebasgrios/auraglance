@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.2 candidate
+## Unreleased · 0.1.3 candidate
+
+- Use the native aura duration font, colors and abbreviations below each icon.
+
+## 0.1.2 candidate
 
 - Match the native player aura size and respect the party frame gap.
 - Keep activation, visibility and the indicator mode in the options, with automatic Spanish and English labels.

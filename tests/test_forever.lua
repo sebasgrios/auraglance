@@ -34,7 +34,7 @@ function frame:SetMouseMotionEnabled(enabled) self.motion = enabled end
 function frame:SetReverse(reverse) self.reverse = reverse end
 function frame:SetHideCountdownNumbers(hidden) self.hideNumbers = hidden end
 function frame:GetFont() return "native-font" end
-function frame:SetFont(face, size, flags) self.font = { face, size, flags } end
+function frame:SetTextColor(...) self.textColor = { ... } end
 function frame:Clear() self.cooldownArgs = nil end
 function frame:SetCooldown(...) self.cooldownArgs = { ... } end
 function frame:SetVertexColor(...) self.color = { ... } end
@@ -72,7 +72,12 @@ function CreateFrame(kind, name, parent, template)
     return object
 end
 function frame:CreateTexture() return CreateFrame("Texture", nil, self) end
-function frame:CreateFontString() return CreateFrame("FontString", nil, self) end
+function frame:CreateFontString(name, _, template) return CreateFrame("FontString", name, self, template) end
+GameFontNormalSmall = { GetFont = function() return "native-font", 10 end }
+NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 }
+HIGHLIGHT_FONT_COLOR = { r = 1, g = 1, b = 1 }
+BUFF_DURATION_WARNING_TIME = 30
+HOUR_ONELETTER_ABBR, MINUTE_ONELETTER_ABBR, SECOND_ONELETTER_ABBR = "%d h", "%d m", "%d s"
 
 function issecretvalue(value) return value == secret end
 function hasanysecretvalues(...)
@@ -271,21 +276,24 @@ assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
 assert(firstIcon.cooldown.hideNumbers and not firstIcon.durationLabel)
 assert(controls.numericIndicator.label == "Indicador" and AuraGlanceDB.numericIndicator == false)
-auras.party1.buffs[2].expirationTime = now + 120
+auras.party1.buffs[2].expirationTime = now + 3600
 auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
-assert(label:IsVisible() and label.text == "40s")
+assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.textColor[2] == 0.82)
 assert(label.point[1] == "TOP" and label.point[2] == firstIcon and label.point[3] == "BOTTOM")
 assert(label.point[4] == 0 and label.point[5] == 0)
-assert(numericIcons[2].durationLabel.text == "2m" and numericIcons[3].durationLabel.text == "2h")
+assert(numericIcons[2].durationLabel.text == "60 m" and numericIcons[3].durationLabel.text == "2 h")
 assert(firstIcon.point[4] == first:GetWidth() + PartyFrame.spacing)
 now, reads = 51, {}
 ticker.tick()
-assert(label.text == "39s" and #reads == 0)
+assert(label.text == "39 s" and #reads == 0)
+now = 65
+ticker.tick()
+assert(label.text == "25 s" and label.textColor[2] == 1)
 now = 90
 ticker.tick()
 assert(not label:IsVisible())
