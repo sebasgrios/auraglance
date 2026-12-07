@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.14 candidate
+## Unreleased · 0.1.15 candidate
+
+- Reduce compact aura icons to 16 UI units and keep their bottom corners independent of health text.
+
+## 0.1.14 candidate
 
 - Rediscover raid-style party frames on layout changes and leave room for their central health text.
 

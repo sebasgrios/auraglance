@@ -3,7 +3,7 @@
 ## Notes: Buffs and personal dispels for World of Warcraft: Forever
 ## Notes-esES: Beneficios y disipaciones personales para World of Warcraft: Forever
 ## Notes-esMX: Beneficios y disipaciones personales para World of Warcraft: Forever
-## Version: 0.1.14
+## Version: 0.1.15
 ## SavedVariables: AuraGlanceDB
 
 Auras.lua
