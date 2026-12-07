@@ -1,0 +1,35 @@
+# Testing and release evidence
+
+## Cloud and CI
+
+From the repository root, with Node 24, Python 3.11+ and `lua5.1`/`luac5.1` available:
+
+```sh
+npm ci --cache /tmp/auraglance-npm
+OPENSPEC_TELEMETRY=0 npm run check
+npm run package
+unzip -t dist/AuraGlance-v0.1.0.zip
+```
+
+The check runs OpenSpec in strict mode, three Python packaging tests, Lua 5.1 syntax checks and the simulated client fixture. The fixture checks settings and defaults, a solo player, standard and compact parties, grouped and ungrouped raid frame bindings, a simulated 40-member raid, filtered dispels, talent/spellbook changes, resizing, stack and duration updates, tooltip ownership, pooling, combat deferral, inaccessible aura data and roster/conversion cleanup. It verifies that repeated aura events for one member are coalesced and do not read other units.
+
+## Actual Forever client
+
+All scenarios below await real-client validation. Record the ZIP or commit, locale, UI scale, addons active, and the result of `/dump GetBuildInfo()` and `/dump WOW_PROJECT_ID`. Run with Lua error reporting enabled (`/console scriptErrors 1`). Record only anonymized unit tokens and relevant output.
+
+| Scenario | Expected evidence |
+| --- | --- |
+| Solo, 2–5 player party, pets, raid-style party | Correct visibility. Buffs below portraits or inside compact mode. No overlap with the next member, pet or native aura row. |
+| 10, 20 and full raids, subgroup layouts, role sorting | Correct members and frame reuse. No pet or duplicate flagged-unit overlays. Compare all native aura layouts for corner conflicts. |
+| Joins, leaves, disconnect, death, out of range, party-to-raid and back | No stale icons or tooltips. Native availability and range presentation remains in effect. |
+| Buff application, stacked refresh, expiration and removal | Native icon, stack, timer and tooltip follow the current instance. |
+| Magic, Curse, Disease and Poison with capable and incapable characters | Compare the same native debuffs across classes, builds and a character without dispels. Change spec, talents and learned spells. Check that the addon excludes effects the current player cannot dispel. |
+| Combat, combat-time roster changes and restricted aura data | Addon defers new anchors as needed, clears unavailable aura data and recovers after combat. Exercise native clicks, unit menus and applicable click-casting. Check Lua errors and addon-attributed taint. |
+| UI scale, compact width/height, Edit Mode and reload | Rows remain in bounds, dispels take priority, settings persist and reset. Verify the AddOns settings panel and native hover/click behavior. |
+| CPU and memory in a full raid | Compare identical activity with AuraGlance enabled and disabled using client profiling. Record addon memory, CPU time and event load over the sampled interval. Confirm icon creation levels off after warm-up. |
+
+## Distribution
+
+On an owner-triggered run from canonical `main`, CI uploads a ZIP candidate once the shared checks succeed. Verify that same artifact in the Forever client and keep the manifest, changelog and approved `v<version>` Git tag in sync. After the owner approves a release, attach the verified ZIP to GitHub Releases and upload it to the AuraGlance CurseForge project for the confirmed Forever game version. Use the same ZIP bytes on both platforms. Keep publication manual until a project ID, account permissions and a release workflow are confirmed. Confirm standalone distribution terms with the owner before public release.
+
+This candidate has no published tag, CurseForge project binding or automated deployment.

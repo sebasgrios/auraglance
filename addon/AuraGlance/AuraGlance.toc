@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: AuraGlance
+## Notes: Buffs and personal dispels for World of Warcraft: Forever
+## Version: 0.1.0
+## SavedVariables: AuraGlanceDB
+
+Auras.lua
+Options.lua
+View.lua
+Forever.lua

@@ -1,0 +1,427 @@
+local timers, created, reads = {}, {}, {}
+local grouped, raid, combat, editing, restricted = false, false, false, false, false
+local knownDispels = { Poison = true }
+local unavailable, auras, connected = {}, {}, {}
+local calls = { checks = 0, sliders = 0 }
+local secret = {}
+
+local frame = {}
+frame.__index = frame
+
+function frame:SetScript(name, callback) self.scripts[name] = callback end
+function frame:HookScript(name, callback)
+    assert(not self.scripts[name], "fixture expects at most one script per event")
+    self.scripts[name] = callback
+end
+function frame:RegisterEvent(event) self.events[event] = true end
+function frame:SetAllPoints(target) self.allPoints = target end
+function frame:SetFrameLevel(level) self.level = level end
+function frame:GetFrameLevel() return self.level end
+function frame:GetParent() return self.parent end
+function frame:GetName() return self.nameString end
+function frame:GetRect() return unpack(self.rect) end
+function frame:GetTop() return self.rect[2] + self.rect[4] end
+function frame:GetHeight() return self.rect[4] end
+function frame:GetEffectiveScale() return self.scale or 1 end
+function frame:GetStringWidth() return self.stringWidth end
+function frame:GetJustifyH() return self.justify end
+function frame:SetMouseClickEnabled(enabled) self.clicks = enabled end
+function frame:SetMouseMotionEnabled(enabled) self.motion = enabled end
+function frame:SetReverse(reverse) self.reverse = reverse end
+function frame:Clear() self.cooldownArgs = nil end
+function frame:SetCooldown(...) self.cooldownArgs = { ... } end
+function frame:SetVertexColor(...) self.color = { ... } end
+function frame:SetTexCoord(...) self.texCoord = { ... } end
+function frame:SetText(text) self.text = text end
+function frame:SetTexture(texture) self.art = texture end
+function frame:SetSize(width, height) self.rect[3], self.rect[4] = width, height end
+function frame:SetPoint(...) self.point = { ... } end
+function frame:ClearAllPoints() self.point = nil end
+function frame:IsVisible()
+    return self.visible and (not self.parent or self.parent:IsVisible())
+end
+function frame:SetVisibility(visible)
+    if self.visible == visible then
+        return
+    end
+    self.visible = visible
+    local callback = self.scripts[visible and "OnShow" or "OnHide"]
+    if callback then
+        callback(self)
+    end
+end
+function frame:Show() self:SetVisibility(true) end
+function frame:Hide() self:SetVisibility(false) end
+
+function CreateFrame(kind, name, parent, template)
+    local object = setmetatable({
+        kind = kind, template = template, parent = parent, nameString = name, rect = { 0, 0, 96, 36 },
+        visible = true, scripts = {}, events = {}, children = {}, level = 1,
+    }, frame)
+    if parent then
+        parent.children[#parent.children + 1] = object
+    end
+    created[#created + 1] = object
+    return object
+end
+function frame:CreateTexture() return CreateFrame("Texture", nil, self) end
+function frame:CreateFontString() return CreateFrame("FontString", nil, self) end
+
+function issecretvalue(value) return value == secret end
+function hasanysecretvalues(...)
+    for index = 1, select("#", ...) do
+        if select(index, ...) == secret then return true end
+    end
+    return false
+end
+function InCombatLockdown() return combat end
+function IsInGroup() return grouped end
+function IsInRaid() return raid end
+function UnitExists(unit) return auras[unit] ~= nil end
+function UnitIsConnected(unit) return connected[unit] ~= false end
+
+WOW_PROJECT_ID, WOW_PROJECT_CAMELOT = 18, 18
+C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
+C_Secrets = { ShouldAurasBeSecret = function() return restricted end }
+EditModeManagerFrame = { IsEditModeActive = function() return editing end }
+C_UnitAuras = {
+    GetAuraDataByIndex = function(unit, index, filter)
+        reads[#reads + 1] = { unit, filter }
+        if unavailable[unit] then
+            error("aura access denied")
+        end
+        local data = auras[unit]
+        if filter == "HELPFUL" then
+            return data.buffs and data.buffs[index]
+        end
+        assert(filter == "HARMFUL|RAID")
+        local count = 0
+        for _, aura in ipairs(data.debuffs or {}) do
+            if knownDispels[aura.dispelName] then
+                count = count + 1
+                if count == index then
+                    return aura
+                end
+            end
+        end
+    end,
+}
+function hooksecurefunc(object, key, callback)
+    if type(object) == "string" then
+        object, key, callback = _G, object, key
+    end
+    local original = assert(object[key])
+    object[key] = function(...)
+        original(...)
+        callback(...)
+    end
+end
+
+GameTooltip = {}
+function GameTooltip:IsOwned(owner) return self.owner == owner end
+function GameTooltip:SetOwner(owner) self.owner = owner end
+function GameTooltip:Hide() self.owner = nil end
+function GameTooltip:SetUnitBuffByAuraInstanceID(unit, id, filter) self.aura = { unit, id, filter } end
+GameTooltip.SetUnitDebuffByAuraInstanceID = GameTooltip.SetUnitBuffByAuraInstanceID
+
+local controls = {}
+Settings = {
+    VarType = { Number = "number", Boolean = "boolean" },
+    RegisterVerticalLayoutCategory = function(title) return title end,
+    RegisterAddOnCategory = function(category) calls.category = category end,
+    RegisterAddOnSetting = function(_, _, key, db)
+        local setting = {
+            SetValueChangedCallback = function(self, callback) self.callback = callback end,
+            SetValue = function(self, value) db[key] = value; self.callback() end,
+        }
+        controls[key] = setting
+        return setting
+    end,
+    CreateCheckbox = function() calls.checks = calls.checks + 1 end,
+    CreateSlider = function() calls.sliders = calls.sliders + 1 end,
+    CreateSliderOptions = function() return { SetLabelFormatter = function() end } end,
+    RegisterInitializer = function(category, initializer) calls.reset = initializer end,
+}
+MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
+function CreateSettingsButtonInitializer(_, _, callback) return callback end
+
+PartyFrame = CreateFrame("Frame", "PartyFrame")
+function PartyFrame:GetPartyMemberFrame(index) return self.children[index] end
+function PartyFrame:Layout() end
+local first = CreateFrame("Button", "PartyFirst", PartyFrame)
+local second = CreateFrame("Button", "PartySecond", PartyFrame)
+first.rect, first.unit = { 20, 200, 120, 53 }, "party1"
+second.rect, second.unit = { 20, 137, 120, 53 }, "party2"
+
+CompactRaidFrameContainer = CreateFrame("Frame", "CompactRaidFrameContainer")
+local raidOne = CreateFrame("Button", "CompactRaidFrame1", CompactRaidFrameContainer)
+local raidTwo = CreateFrame("Button", "CompactRaidFrame2", CompactRaidFrameContainer)
+local group = CreateFrame("Frame", "CompactRaidGroup1", CompactRaidFrameContainer)
+local raidThree = CreateFrame("Button", "CompactRaidGroup1Member1", group)
+local pet = CreateFrame("Button", "CompactRaidFrame3", CompactRaidFrameContainer)
+raidOne.frameType, raidTwo.frameType, pet.frameType = "raid", "raid", "pet"
+function CompactRaidFrameContainer:ApplyToFrames(_, callback)
+    callback(raidOne)
+    callback(raidTwo)
+    callback(raidThree)
+    callback(pet)
+end
+function CompactUnitFrame_SetUnit(target, unit)
+    target.unit, target.displayedUnit = unit, unit
+end
+CompactUnitFrame_SetUnit(raidOne, "raid1")
+CompactUnitFrame_SetUnit(raidTwo, "raid2")
+CompactUnitFrame_SetUnit(raidThree, "raid3")
+CompactUnitFrame_SetUnit(pet, "raidpet1")
+CompactPartyFrame = CreateFrame("Frame", "CompactPartyFrame", PartyFrame)
+local compact = CreateFrame("Button", "CompactPartyFrameMember1", CompactPartyFrame)
+CompactPartyFrame.memberUnitFrames = { compact }
+CompactUnitFrame_SetUnit(compact, "player")
+CompactPartyFrame:Hide()
+
+local function aura(id, dispel)
+    return { auraInstanceID = id, icon = id + 100, applications = 2, expirationTime = 90,
+        duration = 30, timeMod = 1, dispelName = dispel }
+end
+local function buffList(count)
+    local list = {}
+    for index = 1, count do list[index] = aura(index) end
+    return list
+end
+
+local function flush()
+    while #timers > 0 do table.remove(timers, 1)() end
+end
+local addon = {}
+for _, name in ipairs({ "Auras", "Options", "View", "Forever" }) do
+    assert(loadfile("addon/AuraGlance/" .. name .. ".lua"))("AuraGlance", addon)
+end
+local driver = created[#created]
+local function fire(event, ...)
+    assert(driver.events[event], event .. " was not registered")
+    driver.scripts.OnEvent(driver, event, ...)
+end
+local function icons(native, harmful)
+    local result = {}
+    for _, root in ipairs(native.children) do
+        if root.allPoints == native then
+            for _, icon in ipairs(root.children) do
+                if icon:IsVisible() and icon.harmful == harmful then
+                    result[#result + 1] = icon
+                end
+            end
+        end
+    end
+    return result
+end
+local function assertAllReads(unit, atLeastOne)
+    if atLeastOne then assert(#reads > 0) end
+    for _, read in ipairs(reads) do assert(read[1] == unit, "unexpected read: " .. read[1]) end
+end
+
+AuraGlanceDB = { iconSize = 100, spacing = "broken" }
+fire("ADDON_LOADED", "AuraGlance")
+fire("PLAYER_ENTERING_WORLD")
+flush()
+assert(#reads == 0)
+assert(AuraGlanceDB.iconSize == 24 and AuraGlanceDB.spacing == 1)
+assert(calls.category == "AuraGlance" and calls.checks == 4 and calls.sliders == 4)
+calls.reset()
+flush()
+assert(AuraGlanceDB.iconSize == 13)
+
+-- Default party gap, native text/countdown and hover without mouse clicks.
+grouped = true
+auras.party1 = { buffs = buffList(12) }
+auras.party2 = { buffs = { aura(9) } }
+fire("GROUP_ROSTER_UPDATE")
+flush()
+local firstIcons = icons(first, false)
+assert(#firstIcons == 8 and #icons(second, false) == 1)
+local firstIcon = firstIcons[1]
+assert(firstIcon:GetHeight() == 8)
+assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[5] == -54)
+assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
+assert(firstIcon.motion and not firstIcon.clicks)
+firstIcon.scripts.OnEnter(firstIcon)
+assert(GameTooltip.aura[1] == "party1" and GameTooltip.aura[2] == 1)
+
+reads = {}
+auras.party1.buffs[1].applications = 4
+fire("UNIT_AURA", "party1")
+fire("UNIT_AURA", "party1")
+assert(#timers == 1)
+flush()
+assertAllReads("party1", true)
+assert(#reads == 8)
+assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
+
+auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
+fire("UNIT_AURA", "party1")
+flush()
+assert(#icons(first, false) == 1 and not GameTooltip.owner)
+assert(firstIcon.count.text == "" and not firstIcon.cooldown.cooldownArgs)
+
+auras.party2 = nil
+second:Hide()
+fire("GROUP_ROSTER_UPDATE")
+flush()
+assert(firstIcon:GetHeight() == 13 and #icons(second, false) == 0)
+second:Show()
+auras.party2 = { buffs = { aura(9) } }
+first.scale, second.scale = 0.8, 0.8
+fire("UI_SCALE_CHANGED")
+flush()
+assert(firstIcon:GetHeight() == 8 and #icons(second, false) == 1)
+
+-- Stock compact party style stays governed by the party options.
+PartyFrame.children[2].visible = false
+first:Hide()
+CompactPartyFrame:Show()
+auras.player = { buffs = { aura(20) } }
+fire("GROUP_ROSTER_UPDATE")
+flush()
+assert(#icons(compact, false) == 1 and #icons(compact, true) == 0)
+
+-- Conversion and personal dispels. Other categories are excluded by the native filter.
+raid = true
+CompactPartyFrame:Hide()
+auras.raid1 = { buffs = buffList(8), debuffs = {
+    aura(10, "Magic"), aura(11, "Poison"), aura(12, "Disease"), aura(13, "Curse"),
+} }
+auras.raid2 = { buffs = buffList(3), debuffs = { aura(10, "Magic") } }
+auras.raid3 = { buffs = buffList(2) }
+auras.raidpet1 = { buffs = buffList(3) }
+fire("GROUP_ROSTER_UPDATE")
+flush()
+local dispels = icons(raidOne, true)
+local buffs = icons(raidOne, false)
+assert(#dispels == 1 and dispels[1].auraID == 11 and #icons(raidTwo, true) == 0)
+assert(#buffs > 1 and buffs[1].point[1] == "TOPRIGHT" and buffs[1].point[4] > buffs[2].point[4])
+assert(dispels[1].point[1] == "BOTTOMRIGHT")
+assert(#icons(raidThree, false) == 2 and #icons(pet, false) == 0)
+assert(#icons(first, false) == 0 and #icons(compact, false) == 0)
+
+knownDispels = { Magic = true, Curse = true, Disease = true }
+fire("SPELLS_CHANGED")
+flush()
+assert(#icons(raidOne, true) == 3 and #icons(raidTwo, true) == 1)
+
+raidOne.rect[4] = 18
+raidOne.scripts.OnSizeChanged(raidOne)
+flush()
+assert(#icons(raidOne, true) == 3 and #icons(raidOne, false) == 0)
+knownDispels = {}
+fire("ACTIVE_TALENT_GROUP_CHANGED")
+flush()
+assert(#icons(raidOne, true) == 0 and #icons(raidOne, false) > 0)
+
+-- Native occupied text prevents rendering on top of it.
+raidTwo.name = CreateFrame("FontString", nil, raidTwo)
+raidTwo.name.rect = { 2, 22, 92, 12 }
+raidTwo.name.stringWidth, raidTwo.name.justify = 92, "LEFT"
+fire("UNIT_NAME_UPDATE", "raid2")
+flush()
+assert(#icons(raidTwo, false) == 0)
+raidTwo.name.rect[1] = secret
+fire("UNIT_NAME_UPDATE", "raid2")
+flush()
+assert(#icons(raidTwo, false) == 0)
+raidTwo.name:Hide()
+
+reads = {}
+CompactUnitFrame_SetUnit(raidTwo, "raid3")
+flush()
+reads = {}
+fire("UNIT_AURA", "raid2")
+flush()
+assert(#reads == 0)
+fire("UNIT_AURA", "raid3")
+flush()
+assertAllReads("raid3", true)
+assert(#icons(raidTwo, false) == 2 and icons(raidTwo, false)[1].unit == "raid3")
+
+-- Disconnected members retain their binding but cannot show stale auras.
+connected.raid3 = false
+fire("UNIT_CONNECTION", "raid3")
+flush()
+assert(#icons(raidTwo, false) == 0)
+connected.raid3 = true
+fire("UNIT_CONNECTION", "raid3")
+flush()
+assert(#icons(raidTwo, false) == 2)
+unavailable.raid3 = true
+fire("UNIT_AURA", "raid3")
+flush()
+assert(#icons(raidTwo, false) == 0)
+unavailable.raid3 = nil
+
+combat, restricted = true, true
+reads = {}
+fire("PLAYER_REGEN_DISABLED")
+flush()
+assert(#reads == 0 and #icons(raidOne, false) == 0)
+local newRaidFrame = CreateFrame("Button", "CompactRaidFrame4", CompactRaidFrameContainer)
+newRaidFrame.frameType = "raid"
+auras.raid4 = { buffs = { aura(21) } }
+CompactUnitFrame_SetUnit(newRaidFrame, "raid4")
+flush()
+assert(#newRaidFrame.children == 0)
+
+combat, restricted = false, false
+fire("PLAYER_REGEN_ENABLED")
+flush()
+assert(#icons(newRaidFrame, false) == 1)
+assert(#icons(raidOne, false) > 0)
+controls.enabled:SetValue(false)
+flush()
+assert(#icons(raidOne, false) == 0 and #icons(newRaidFrame, false) == 0)
+calls.reset()
+flush()
+assert(#icons(newRaidFrame, false) == 1)
+
+-- A full roster reads just one affected member during ordinary aura changes.
+local fullRaid = {}
+for index = 5, 40 do
+    local unit = "raid" .. index
+    local member = CreateFrame("Button", "CompactRaidFrame" .. index, CompactRaidFrameContainer)
+    member.frameType = "raid"
+    auras[unit] = { buffs = { aura(index) } }
+    CompactUnitFrame_SetUnit(member, unit)
+    fullRaid[index] = member
+end
+flush()
+assert(#icons(fullRaid[40], false) == 1)
+local framesBeforeUpdate = #created
+reads = {}
+auras.raid40.buffs[1].applications = 3
+fire("UNIT_AURA", "raid40")
+flush()
+assertAllReads("raid40", true)
+assert(#created == framesBeforeUpdate and icons(fullRaid[40], false)[1].count.text == 3)
+auras.raid40.buffs = {}
+fire("UNIT_AURA", "raid40")
+flush()
+assert(#icons(fullRaid[40], false) == 0)
+
+-- Returning to party and leaving it clears old raid and party data.
+raid = false
+first:Show()
+second:Show()
+fire("GROUP_ROSTER_UPDATE")
+flush()
+assert(#icons(raidOne, false) == 0 and #icons(first, false) == 1)
+grouped = false
+fire("GROUP_ROSTER_UPDATE")
+flush()
+assert(#icons(first, false) == 0 and #icons(second, false) == 0)
+
+-- Gate startup on the Forever project marker and public aura API.
+local framesBefore = #created
+WOW_PROJECT_ID = 1
+assert(loadfile("addon/AuraGlance/Forever.lua"))("AuraGlance", addon)
+WOW_PROJECT_ID, C_UnitAuras = 18, nil
+assert(loadfile("addon/AuraGlance/Forever.lua"))("AuraGlance", addon)
+assert(#created == framesBefore)
+
+print("Forever fixture passed (native settings, party, compact party, raid, dispels, restrictions and cleanup)")

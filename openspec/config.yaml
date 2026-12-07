@@ -1,0 +1,5 @@
+schema: spec-driven
+context: |
+  AuraGlance targets World of Warcraft: Forever only and uses Lua 5.1.
+  Use native resources and one addon namespace without external runtime dependencies.
+  Record source inspection, offline validation and actual client testing independently.

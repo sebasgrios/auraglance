@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-validation:
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      (github.repository == 'sebasgrios/auraglance' &&
+       github.ref == 'refs/heads/main' &&
+       github.actor == 'sebasgrios' &&
+       github.triggering_actor == 'sebasgrios')
+    runs-on: ubuntu-latest
+    env:
+      OPENSPEC_TELEMETRY: '0'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - name: Build and verify a release candidate
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm run package
+          unzip -t dist/AuraGlance-v*.zip
+      - name: Upload the release candidate
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@b7c566a772e6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: AuraGlance-release-candidate
+          path: dist/AuraGlance-v*.zip
+          if-no-files-found: error
