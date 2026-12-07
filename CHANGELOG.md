@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.16 candidate
+## Unreleased · 0.1.17 candidate
+
+- Set the gap between compact buffs to 2 UI units.
+
+## 0.1.16 candidate
 
 - Use 14-unit compact aura icons with a 3-unit gap between compact buffs.
 

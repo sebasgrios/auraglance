@@ -13,7 +13,7 @@ local maxCompactIconSize = 14
 local partyBarGap = 5
 local durationFontSize = 6
 local durationHeight, buffCellWidth = 9, 21
-local compactBuffGap = 3
+local compactBuffGap = 2
 local timedIcons = {}
 local durationTicker
 
