@@ -156,8 +156,8 @@ local function nativeAuraFrame(scale, padding)
     return native
 end
 
-BuffFrame = nativeAuraFrame(1, 2)
-DebuffFrame = nativeAuraFrame(0.9, 3)
+BuffFrame = nativeAuraFrame(1, 16)
+DebuffFrame = nativeAuraFrame(0.9, 18)
 
 local controls = {}
 Settings = {
@@ -281,6 +281,7 @@ auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
+assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 32)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
 assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.textColor[2] == 0.82)

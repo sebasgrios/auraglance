@@ -6,6 +6,7 @@ addon.View = View
 
 local scratchAuras = {}
 local margin = 2
+local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
 local _, durationFontSize
 if GameFontNormalSmall then
@@ -267,8 +268,9 @@ local function nativeAuraMetrics(native, scale)
     else
         size = 30 * (container and container.iconScale or 1) * containerScale / scale
     end
-    local padding = container and container.iconPadding or 2
-    return size, padding * containerScale / scale
+    local padding = container and container.iconPadding or maxIconGap
+    -- The player aura grid may reserve extra room for its own duration labels.
+    return size, math.min(maxIconGap, math.max(0, padding * containerScale / scale))
 end
 
 -- Collect only as many auras as fit into unoccupied cells.

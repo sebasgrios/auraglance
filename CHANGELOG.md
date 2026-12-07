@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 0.1.3 candidate
+## Unreleased · 0.1.4 candidate
+
+- Limit the gap between adjacent aura icons to keep rows compact.
+
+## 0.1.3 candidate
 
 - Use the native aura duration font, colors and abbreviations below each icon.
 

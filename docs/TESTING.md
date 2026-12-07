@@ -8,7 +8,7 @@ From the repository root, with Node 24, Python 3.11+ and `lua5.1`/`luac5.1` avai
 npm ci --cache /tmp/auraglance-npm
 OPENSPEC_TELEMETRY=0 npm run check
 npm run package
-unzip -t dist/AuraGlance-v0.1.3.zip
+unzip -t dist/AuraGlance-v0.1.4.zip
 ```
 
 The check runs OpenSpec in strict mode, three Python packaging tests, Lua 5.1 syntax checks and the simulated client fixture. The fixture checks settings and defaults, a solo player, standard and compact parties, grouped and ungrouped raid frame bindings, a simulated 40-member raid, filtered dispels, talent/spellbook changes, resizing, stack and duration updates, tooltip ownership, pooling, combat deferral, inaccessible aura data and roster/conversion cleanup. It verifies that repeated aura events for one member are coalesced and do not read other units.
