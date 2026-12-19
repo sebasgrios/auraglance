@@ -17,7 +17,7 @@ The portrait support fixture checks matched red and purple borders, the active b
 
 ## Actual Forever client
 
-All scenarios below await real-client validation. Record the ZIP or commit, locale, UI scale, addons active, and the result of `/dump GetBuildInfo()` and `/dump WOW_PROJECT_ID`. Run with Lua error reporting enabled (`/console scriptErrors 1`). Record only anonymized unit tokens and relevant output.
+The product owner confirmed the size and alignment of the portrait support icons in the 1.1.0 candidate. Keep the remaining scenarios open for real-client validation. Record the ZIP or commit, locale, UI scale, addons active, and the result of `/dump GetBuildInfo()` and `/dump WOW_PROJECT_ID`. Run with Lua error reporting enabled (`/console scriptErrors 1`). Record only anonymized unit tokens and relevant output.
 
 | Scenario | Expected evidence |
 | --- | --- |
