@@ -183,13 +183,15 @@ Settings = {
 }
 
 PartyFrame = CreateFrame("Frame", "PartyFrame")
-function PartyFrame:GetPartyMemberFrame(index) return self.children[index] end
+local standardParty = {}
+function PartyFrame:GetPartyMemberFrame(index) return standardParty[index] end
 function PartyFrame:Layout() end
 PartyFrame.spacing = 10
 local first = CreateFrame("Button", "PartyFirst", PartyFrame)
 local second = CreateFrame("Button", "PartySecond", PartyFrame)
 first.rect, first.unit = { 20, 200, 120, 53 }, "party1"
 second.rect, second.unit = { 20, 137, 120, 53 }, "party2"
+standardParty[1], standardParty[2] = first, second
 
 CompactRaidFrameContainer = CreateFrame("Frame", "CompactRaidFrameContainer")
 local raidOne = CreateFrame("Button", "CompactRaidFrame1", CompactRaidFrameContainer)
@@ -368,11 +370,46 @@ first.scale, second.scale = 0.8, 0.8
 first.ManaBar.scale, first.HealthBarContainer.scale = 0.8, 0.8
 fire("UI_SCALE_CHANGED")
 flush()
-assert(firstIcon:GetHeight() == 18 and #icons(second, false) == 1)
+assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -48 and firstIcon:GetHeight() == 15)
+assert(#icons(second, false) == 1)
 PartyFrame.spacing = 26
+second.rect[2] = first:GetBottom() - PartyFrame.spacing - second:GetHeight()
 PartyFrame:Layout()
 flush()
-assert(firstIcon.point[4] == 146 and firstIcon.point[5] == -26)
+assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -51 and firstIcon:GetHeight() == 18)
+
+-- Preserve the row below every member at the native spacing in both indicator modes.
+PartyFrame.spacing = 10
+for index = 3, 4 do
+    local member = CreateFrame("Button", nil, PartyFrame)
+    member.unit, member.scale = "party" .. index, first.scale
+    standardParty[index] = member
+end
+for index, member in ipairs(standardParty) do
+    member.rect = { 20, 300 - (index - 1) * 63, 120, 53 }
+    member.ManaBar = member.ManaBar or CreateFrame("StatusBar", nil, member)
+    member.ManaBar.rect, member.ManaBar.scale = { 64, member:GetTop() - 38, 74, 7 }, member.scale
+    auras[member.unit] = { buffs = { aura(index) } }
+end
+for _, numeric in ipairs({ false, true }) do
+    controls.numericIndicator:SetValue(numeric)
+    PartyFrame:Layout()
+    flush()
+    for index, member in ipairs(standardParty) do
+        local icon = assert(icons(member, false)[1], "missing buff for " .. member.unit)
+        assert(icon.point[4] == member.ManaBar:GetLeft() - member:GetLeft(), "buff beside " .. member.unit)
+        local top = member:GetTop() + icon.point[5]
+        assert(top < member.ManaBar:GetBottom())
+        local nextMember = standardParty[index + 1]
+        if nextMember then
+            assert(top - icon:GetHeight() - (numeric and 9 or 0) >= nextMember:GetTop())
+        end
+        assert(icon:GetHeight() >= 12)
+        if not numeric or not nextMember then assert(icon:GetHeight() == 18) end
+    end
+end
+standardParty[3]:Hide()
+standardParty[4]:Hide()
 
 -- Raid-style party frames use raid options, including the personal dispel filter.
 PartyFrame.children[2].visible = false

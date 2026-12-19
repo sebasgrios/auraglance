@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep party buffs below their member's status bars in tight stacks when the row fits with a smaller gap or smaller icons.
+
 ## 1.0.0
 
 - Add party and raid aura overlays with native icons, stacks, tooltips and cooldowns.
