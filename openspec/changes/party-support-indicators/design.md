@@ -1,6 +1,6 @@
 ## Placement
 
-Anchor two rows to each standard party portrait frame, wholly to the right of the native frame. Align the red row with its upper-right edge and the purple row with its lower-right edge. Use native spell and aura textures and the same lightweight border treatment for both. Reserve room for the native pet and aura regions and the existing active-buff row, including its lateral fallback. Limit the number of icons to the available slots and preserve native click handling. The lower row keeps its anchor when the upper row is empty.
+Anchor two rows to each standard party portrait frame, wholly to the right of the native frame. Align the red row with the visible trim above the name and the purple row with the trim below the lowest visible status bar. Use the same icon size as the active buff row, with native spell and aura textures and the same border treatment for both. Reserve room for the native pet and aura regions and the existing active-buff row, including its lateral fallback. Limit the number of icons to the available slots and preserve native click handling. The lower row keeps its anchor when the upper row is empty.
 
 ## Aura queries and updates
 

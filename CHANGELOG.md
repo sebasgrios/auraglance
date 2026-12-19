@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- Keep party buffs below their member's status bars in tight stacks when the row fits with a smaller gap or smaller icons.
+## 1.1.0
+
+- Show missing learned party buffs in red at the top-right and personally dispellable debuffs in purple at the bottom-right of portrait party frames, matching the active buff icon size.
+- Use 16 × 16 UI unit party buff icons with three units between icon edges and stack count text at half the icon height. Keep numeric timers below the icons.
+- Count down every second in white during the last minute of a timed party buff.
+- Keep active portrait buffs visible in combat when the client supplies their textures. Dim the previous icons during denied reads for the same observable member.
 
 ## 1.0.0
 

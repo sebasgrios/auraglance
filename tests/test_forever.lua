@@ -3,7 +3,10 @@ local grouped, raid, combat, editing, restricted = false, false, false, false, f
 local now, ticker = 50
 local gameLocale = "esES"
 local knownDispels = { Poison = true }
+local knownSpells, invisibleUnits, secretSpells = {}, {}, {}
+local spellbookReads = 0
 local unavailable, auras, connected = {}, {}, {}
+local memberGuids = {}
 local calls = { checks = 0, sliders = 0 }
 local secret = {}
 
@@ -19,6 +22,7 @@ function frame:RegisterEvent(event) self.events[event] = true end
 function frame:SetAllPoints(target) self.allPoints = target end
 function frame:SetFrameLevel(level) self.level = level end
 function frame:GetFrameLevel() return self.level end
+function frame:SetAlpha(alpha) self.alpha = alpha end
 function frame:GetParent() return self.parent end
 function frame:GetName() return self.nameString end
 function frame:GetRect() return unpack(self.rect) end
@@ -92,7 +96,9 @@ function InCombatLockdown() return combat end
 function IsInGroup() return grouped end
 function IsInRaid() return raid end
 function UnitExists(unit) return auras[unit] ~= nil end
+function UnitGUID(unit) return memberGuids[unit] or unit end
 function UnitIsConnected(unit) return connected[unit] ~= false end
+function UnitIsVisible(unit) return not invisibleUnits[unit] end
 
 WOW_PROJECT_ID, WOW_PROJECT_CAMELOT = 18, 18
 function GetTime() return now end
@@ -105,9 +111,39 @@ C_Timer = {
         return ticker
     end,
 }
-C_Secrets = { ShouldAurasBeSecret = function() return restricted end }
+C_Secrets = {
+    ShouldAurasBeSecret = function() return restricted end,
+    ShouldSpellAuraBeSecret = function(spellID) return secretSpells[spellID] end,
+}
+C_SpellBook = {
+    IsSpellKnown = function(spellID)
+        spellbookReads = spellbookReads + 1
+        return knownSpells[spellID] == true
+    end,
+}
+C_Spell = {
+    GetSpellTexture = function(spellID) return 10000 + spellID end,
+    GetSpellName = function(spellID)
+        if spellID == 381748 then return "Bendición del Bronce" end
+        if spellID == 432778 then return "Intelecto Arcano" end
+    end,
+}
 EditModeManagerFrame = { IsEditModeActive = function() return editing end }
 C_UnitAuras = {
+    GetUnitAuraBySpellID = function(unit, spellID)
+        reads[#reads + 1] = { unit, spellID }
+        if unavailable[unit] then error("aura access denied") end
+        for _, aura in ipairs(auras[unit].buffs or {}) do
+            if aura.spellID == spellID then return aura end
+        end
+    end,
+    GetAuraDataBySpellName = function(unit, name, filter)
+        assert(filter == "HELPFUL")
+        reads[#reads + 1] = { unit, name }
+        for _, aura in ipairs(auras[unit].buffs or {}) do
+            if aura.name == name then return aura end
+        end
+    end,
     GetAuraDataByIndex = function(unit, index, filter)
         reads[#reads + 1] = { unit, filter }
         if unavailable[unit] then
@@ -146,6 +182,7 @@ function GameTooltip:SetOwner(owner) self.owner = owner end
 function GameTooltip:Hide() self.owner = nil end
 function GameTooltip:SetUnitBuffByAuraInstanceID(unit, id, filter) self.aura = { unit, id, filter } end
 GameTooltip.SetUnitDebuffByAuraInstanceID = GameTooltip.SetUnitBuffByAuraInstanceID
+function GameTooltip:SetSpellByID(spellID) self.spellID = spellID end
 
 local function nativeAuraFrame(scale, padding)
     local native = CreateFrame("Frame")
@@ -182,7 +219,9 @@ Settings = {
     CreateCheckbox = function() calls.checks = calls.checks + 1 end,
 }
 
-PartyFrame = CreateFrame("Frame", "PartyFrame")
+UIParent = CreateFrame("Frame", "UIParent")
+UIParent.rect = { 0, 0, 900, 600 }
+PartyFrame = CreateFrame("Frame", "PartyFrame", UIParent)
 local standardParty = {}
 function PartyFrame:GetPartyMemberFrame(index) return standardParty[index] end
 function PartyFrame:Layout() end
@@ -244,12 +283,12 @@ local function fire(event, ...)
     assert(driver.events[event], event .. " was not registered")
     driver.scripts.OnEvent(driver, event, ...)
 end
-local function icons(native, harmful)
+local function icons(native, harmful, missing)
     local result = {}
     for _, root in ipairs(native.children) do
         if root.allPoints == native then
             for _, icon in ipairs(root.children) do
-                if icon:IsVisible() and icon.harmful == harmful then
+                if icon:IsVisible() and icon.harmful == harmful and (icon.spellID ~= nil) == (missing == true) then
                     result[#result + 1] = icon
                 end
             end
@@ -274,48 +313,56 @@ assert(controls.enabled.label == "Activar AuraGlance" and controls.raidBuffs.lab
 -- Default party gap, native text/countdown and hover without mouse clicks.
 grouped = true
 auras.party1 = { buffs = buffList(12) }
+auras.party1.buffs[1].applications, auras.party1.buffs[2].applications = 20, 3
 auras.party2 = { buffs = { aura(9) } }
 fire("GROUP_ROSTER_UPDATE")
 flush()
 local firstIcons = icons(first, false)
-assert(#firstIcons == 5 and #icons(second, false) == 1)
+assert(#firstIcons == 6 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
-assert(firstIcon:GetHeight() == 18 and firstIcons[2].point[4] - firstIcon.point[4] == 21)
+assert(firstIcon:GetWidth() == 16 and firstIcon:GetHeight() == 16)
+assert(firstIcons[2].point[4] - firstIcon.point[4] == 19)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
-assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
+assert(firstIcon.count.text == 20 and firstIcons[2].count.text == 3)
+assert(firstIcon.count.font[2] == 8 and firstIcons[2].count.font[2] == 8)
+assert(firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
 assert(firstIcon.cooldown.hideNumbers and not firstIcon.durationLabel)
 assert(controls.numericIndicator.label == "Tiempo restante" and AuraGlanceDB.numericIndicator == false)
 assert(controls.enabled.category == "AuraGlance")
 assert(controls.numericIndicator.category == "Grupo" and controls.partyBuffs.category == "Grupo")
 assert(controls.raidBuffs.category == "Banda" and controls.raidDispels.category == "Banda")
+auras.party1.buffs[1].expirationTime = now + 61
 auras.party1.buffs[2].expirationTime = now + 3600
 auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
-assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 21)
+assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 19)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
-assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 6 and label.textColor[2] == 0.82)
+assert(label:IsVisible() and label.text:match(" m$") and label.textColor[2] == 0.82)
+assert(label.template == "GameFontNormalSmall" and label.font[2] == 6)
 assert(label.point[1] == "TOP" and label.point[2] == firstIcon and label.point[3] == "BOTTOM")
 assert(label.point[4] == 0 and label.point[5] == 0)
 assert(numericIcons[2].durationLabel.text == "60 m" and numericIcons[3].durationLabel.text == "2 h")
 assert(firstIcon.point[4] == first:GetWidth() + PartyFrame.spacing)
-now, reads = 51, {}
+reads = {}
+for elapsed = 1, 60 do
+    now = 50 + elapsed
+    ticker.tick()
+    assert(label.text == string.format("%d s", 61 - elapsed))
+    assert(label.textColor[1] == 1 and label.textColor[2] == 1 and label.textColor[3] == 1)
+end
+now = 111
 ticker.tick()
-assert(label.text == "39 s" and #reads == 0)
-now = 65
-ticker.tick()
-assert(label.text == "25 s" and label.textColor[2] == 1)
-now = 90
-ticker.tick()
-assert(not label:IsVisible())
+assert(not label:IsVisible() and #reads == 0)
 now = 50
+auras.party1.buffs[1].expirationTime = 90
 controls.numericIndicator:SetValue(false)
 flush()
 assert(not ticker and not label:IsVisible() and firstIcon.cooldown:IsVisible())
-assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 21)
+assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 19)
 firstIcon.scripts.OnEnter(firstIcon)
 assert(GameTooltip.aura[1] == "party1" and GameTooltip.aura[2] == 1)
 
@@ -326,7 +373,7 @@ fire("UNIT_AURA", "party1")
 assert(#timers == 1)
 flush()
 assertAllReads("party1", true)
-assert(#reads == 5)
+assert(#reads == 7 and reads[7][2] == "HARMFUL|RAID")
 assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
 
 auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
@@ -339,7 +386,7 @@ auras.party2 = nil
 second:Hide()
 fire("GROUP_ROSTER_UPDATE")
 flush()
-assert(firstIcon:GetHeight() == 18 and #icons(second, false) == 0)
+assert(firstIcon:GetHeight() == 16 and #icons(second, false) == 0)
 assert(firstIcon.point[4] == 44 and firstIcon.point[5] == -58)
 first.AuraFrameContainer = CreateFrame("Frame", nil, first)
 first.AuraFrameContainer.rect = { 72, 210, 0, 0 }
@@ -359,8 +406,8 @@ auras.party1.buffs = buffList(8)
 controls.numericIndicator:SetValue(true)
 flush()
 local belowIcons = icons(first, false)
-assert(#belowIcons == 5 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
-assert(belowIcons[5].point[4] == 130 and belowIcons[5].point[4] > first:GetWidth())
+assert(#belowIcons == 6 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
+assert(belowIcons[6].point[4] == 141 and belowIcons[6].point[4] > first:GetWidth())
 controls.numericIndicator:SetValue(false)
 auras.party1.buffs = { aura(8) }
 flush()
@@ -370,15 +417,15 @@ first.scale, second.scale = 0.8, 0.8
 first.ManaBar.scale, first.HealthBarContainer.scale = 0.8, 0.8
 fire("UI_SCALE_CHANGED")
 flush()
-assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -48 and firstIcon:GetHeight() == 15)
+assert(firstIcon.point[4] == first:GetWidth() + PartyFrame.spacing and firstIcon:GetHeight() == 16)
 assert(#icons(second, false) == 1)
 PartyFrame.spacing = 26
 second.rect[2] = first:GetBottom() - PartyFrame.spacing - second:GetHeight()
 PartyFrame:Layout()
 flush()
-assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -51 and firstIcon:GetHeight() == 18)
+assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -51 and firstIcon:GetHeight() == 16)
 
--- Preserve the row below every member at the native spacing in both indicator modes.
+-- Preserve the row below every member with the same size and spacing in both indicator modes.
 PartyFrame.spacing = 10
 for index = 3, 4 do
     local member = CreateFrame("Button", nil, PartyFrame)
@@ -389,27 +436,237 @@ for index, member in ipairs(standardParty) do
     member.rect = { 20, 300 - (index - 1) * 63, 120, 53 }
     member.ManaBar = member.ManaBar or CreateFrame("StatusBar", nil, member)
     member.ManaBar.rect, member.ManaBar.scale = { 64, member:GetTop() - 38, 74, 7 }, member.scale
-    auras[member.unit] = { buffs = { aura(index) } }
+    member.Texture = CreateFrame("Texture", nil, member)
+    member.Texture.rect, member.Texture.scale = { 20, member:GetBottom(), 120, 51 }, member.scale
+    auras[member.unit] = { buffs = { aura(index), aura(index + 10) } }
 end
 for _, numeric in ipairs({ false, true }) do
     controls.numericIndicator:SetValue(numeric)
     PartyFrame:Layout()
     flush()
+    local firstRow = icons(first, false)
+    local iconSize = firstRow[1]:GetHeight()
+    local pitch = firstRow[2].point[4] - firstRow[1].point[4]
+    local barGap = first.ManaBar:GetBottom() - (first:GetTop() + firstRow[1].point[5])
+    assert(iconSize == 16 and barGap == 5 and pitch - iconSize == 3, "consistent party buff dimensions")
     for index, member in ipairs(standardParty) do
-        local icon = assert(icons(member, false)[1], "missing buff for " .. member.unit)
+        local row = icons(member, false)
+        local icon = assert(row[1], "missing buff for " .. member.unit)
         assert(icon.point[4] == member.ManaBar:GetLeft() - member:GetLeft(), "buff beside " .. member.unit)
         local top = member:GetTop() + icon.point[5]
-        assert(top < member.ManaBar:GetBottom())
+        assert(icon:GetHeight() == iconSize, "different buff size for " .. member.unit)
+        assert(row[2].point[4] - icon.point[4] == pitch, "different icon spacing for " .. member.unit)
+        assert(member.ManaBar:GetBottom() - top == barGap, "different gap below the bars for " .. member.unit)
         local nextMember = standardParty[index + 1]
         if nextMember then
-            assert(top - icon:GetHeight() - (numeric and 9 or 0) >= nextMember:GetTop())
+            assert(top - icon:GetHeight() >= nextMember:GetTop())
+            if numeric then assert(top - icon:GetHeight() - 6 >= nextMember.Texture:GetTop()) end
         end
-        assert(icon:GetHeight() >= 12)
-        if not numeric or not nextMember then assert(icon:GetHeight() == 18) end
+        if numeric then
+            assert(icon.durationLabel:IsVisible() and icon.durationLabel.point[3] == "BOTTOM")
+        end
     end
 end
+
+-- Combat art can take up part of the padding that would otherwise fit the timer text.
+second.Flash = CreateFrame("Texture", nil, second)
+second.Flash.rect, second.Flash.scale = { 20, second:GetBottom(), 120, 52 }, second.scale
+reads = {}
+fire("UNIT_AURA", "party1")
+flush()
+assertAllReads("party1", true)
+local firstTop = first:GetTop() + firstIcon.point[5]
+assert(first.ManaBar:GetBottom() - firstTop == 4)
+assert(firstTop - firstIcon:GetHeight() - 6 == second.Flash:GetTop())
+assert(firstIcon.durationLabel.point[3] == "BOTTOM")
+second.Flash:Hide()
+
+-- A member with a different scale still uses the same visual size and row spacing.
+local last = standardParty[4]
+local function rescale(region, scale)
+    local ratio = region:GetEffectiveScale() / scale
+    for index = 1, 4 do
+        region.rect[index] = region.rect[index] * ratio
+    end
+    region.scale = scale
+end
+rescale(last, 0.7)
+rescale(last.ManaBar, 0.7)
+rescale(last.Texture, 0.7)
+last.scripts.OnSizeChanged(last)
+flush()
+local upperRow, lowerRow = icons(first, false), icons(last, false)
+assert(lowerRow[1]:GetHeight() == 16)
+assert(upperRow[1].count.font[2] == upperRow[1]:GetHeight() / 2 and lowerRow[1].count.font[2] == 8)
+assert(math.abs(upperRow[1]:GetHeight() * first.scale - lowerRow[1]:GetHeight() * last.scale) < 0.001)
+local upperPitch = (upperRow[2].point[4] - upperRow[1].point[4]) * first.scale
+local lowerPitch = (lowerRow[2].point[4] - lowerRow[1].point[4]) * last.scale
+assert(math.abs(upperPitch - lowerPitch) < 0.001)
+local upperGap = (first.ManaBar:GetBottom() - (first:GetTop() + upperRow[1].point[5])) * first.scale
+local lowerGap = (last.ManaBar:GetBottom() - (last:GetTop() + lowerRow[1].point[5])) * last.scale
+assert(math.abs(upperGap - lowerGap) < 0.001)
+first:Hide()
+second:Hide()
 standardParty[3]:Hide()
-standardParty[4]:Hide()
+flush()
+assert(icons(last, false)[1] == lowerRow[1] and lowerRow[1].durationLabel.point[3] == "BOTTOM")
+first:Show()
+second:Show()
+last:Hide()
+
+-- Combat keeps the live party row, including textures the game can render without exposing to Lua.
+controls.numericIndicator:SetValue(false)
+combat, restricted = true, true
+fire("PLAYER_REGEN_DISABLED")
+flush()
+assert(icons(first, false)[1] == firstIcon and not firstIcon.retained)
+local combatBuff = aura(50)
+auras.party1.buffs = { combatBuff, { icon = secret, auraInstanceID = secret, duration = secret } }
+reads = {}
+fire("UNIT_AURA", "party1")
+flush()
+assertAllReads("party1", true)
+assert(firstIcon.auraID == 50 and icons(first, false)[2].texture.art == secret)
+assert(not icons(first, false)[2].cooldown:IsVisible())
+
+-- If the entire read fails, dim the last row only for the same observable member.
+unavailable.party1 = true
+fire("UNIT_AURA", "party1")
+flush()
+assert(icons(first, false)[1] == firstIcon and firstIcon.alpha < 1 and not firstIcon.auraID)
+unavailable.party1 = nil
+fire("UNIT_AURA", "party1")
+flush()
+assert(firstIcon.alpha == 1 and firstIcon.auraID == 50)
+unavailable.party1, memberGuids.party1 = true, "different member"
+fire("GROUP_ROSTER_UPDATE")
+flush()
+assert(#icons(first, false) == 0)
+unavailable.party1, memberGuids.party1 = nil, nil
+auras.party1.buffs = { combatBuff }
+fire("UNIT_AURA", "party1")
+flush()
+assert(icons(first, false)[1] == firstIcon and firstIcon.alpha == 1)
+auras.party1.buffs = {}
+fire("UNIT_AURA", "party1")
+flush()
+assert(#icons(first, false) == 0)
+combat, restricted = false, false
+fire("PLAYER_REGEN_ENABLED")
+flush()
+
+-- Standard portrait frames use native icons in separate red and purple rows.
+controls.numericIndicator:SetValue(false)
+first.Name = CreateFrame("FontString", nil, first)
+first.Name.rect, first.Name.scale = { first:GetLeft() + 48, first:GetTop() - 19, 55, 12 }, first.scale
+knownSpells[1459], knownDispels = true, { Curse = true }
+local intellect = aura(41)
+intellect.spellID, intellect.sourceUnit = 1459, "party4"
+auras.party1.buffs = { aura(1) }
+auras.party1.debuffs = { aura(42, "Curse"), aura(43, "Poison") }
+auras.party2.buffs = { intellect }
+fire("SPELLS_CHANGED")
+flush()
+local missingBuff = assert(icons(first, false, true)[1])
+local partyDispel = assert(icons(first, true)[1])
+local activeBuff = assert(icons(first, false)[1])
+assert(missingBuff:GetWidth() == activeBuff:GetWidth() and missingBuff:GetHeight() == activeBuff:GetHeight())
+assert(partyDispel:GetWidth() == activeBuff:GetWidth() and partyDispel:GetHeight() == activeBuff:GetHeight())
+assert(first:GetTop() + missingBuff.point[5] == first.Name:GetTop() + 2)
+assert(first:GetTop() + partyDispel.point[5] - partyDispel:GetHeight() == first.ManaBar:GetBottom() - 1)
+assert(#icons(first, true) == 1 and partyDispel.auraID == 42)
+assert(#icons(first, false) == 1 and #icons(second, false, true) == 0)
+assert(missingBuff.spellID == 1459 and missingBuff.texture.art == 11459)
+assert(missingBuff.border.art == partyDispel.border.art and missingBuff.border.color[1] > missingBuff.border.color[3])
+assert(partyDispel.border.color[3] > partyDispel.border.color[1])
+assert(missingBuff.point[1] == "TOPLEFT" and partyDispel.point[1] == "TOPLEFT")
+assert(missingBuff.point[4] == partyDispel.point[4] and missingBuff.point[4] > first:GetWidth())
+assert(missingBuff.point[5] > partyDispel.point[5] + partyDispel:GetHeight())
+assert(not missingBuff.clicks and not partyDispel.clicks)
+
+-- Health-only frames keep both rows at their edges even when the icons need separate columns.
+first.HealthBarContainer.rect = { first:GetLeft() + 47, first:GetTop() - 30, 70, 10 }
+first.ManaBar:Hide()
+PartyFrame:Layout()
+flush()
+assert(icons(first, false, true)[1] == missingBuff and icons(first, true)[1] == partyDispel)
+assert(first:GetTop() + missingBuff.point[5] == first.Name:GetTop() + 2)
+assert(first:GetTop() + partyDispel.point[5] - partyDispel:GetHeight() == first.HealthBarContainer:GetBottom() - 1)
+assert(missingBuff.point[4] >= partyDispel.point[4] + partyDispel:GetWidth())
+first.ManaBar:Show()
+PartyFrame:Layout()
+flush()
+
+missingBuff.scripts.OnEnter(missingBuff)
+assert(GameTooltip:IsOwned(missingBuff) and GameTooltip.spellID == 1459)
+
+local dispelOffset = partyDispel.point[5]
+local knowledgeReads = spellbookReads
+auras.party1.buffs[2] = intellect
+reads = {}
+fire("UNIT_AURA", "party1")
+flush()
+assertAllReads("party1", true)
+assert(knowledgeReads == spellbookReads and not GameTooltip.owner)
+assert(#icons(first, false, true) == 0 and partyDispel.point[5] == dispelOffset)
+intellect.spellID = 432778
+fire("UNIT_AURA", "party1")
+flush()
+assert(#icons(first, false, true) == 0)
+intellect.spellID = 1459
+
+auras.party1.buffs[2] = nil
+invisibleUnits.party1 = true
+fire("UNIT_IN_RANGE_UPDATE", "party1")
+flush()
+assert(#icons(first, false, true) == 0)
+invisibleUnits.party1, secretSpells[1459] = nil, true
+fire("UNIT_PHASE", "party1")
+flush()
+assert(#icons(first, false, true) == 0)
+secretSpells[1459], unavailable.party1 = nil, true
+fire("UNIT_AURA", "party1")
+flush()
+assert(#icons(first, false, true) == 0 and #icons(first, true) == 0)
+unavailable.party1 = nil
+fire("UNIT_AURA", "party1")
+flush()
+assert(icons(first, false, true)[1] == missingBuff and icons(first, true)[1] == partyDispel)
+
+-- The native right-side icon blocks one slot. The support rows stay inside the screen.
+first.NotPresentIcon = CreateFrame("Frame", nil, first)
+first.NotPresentIcon.scale = first.scale
+first.NotPresentIcon.rect = { first:GetLeft() + missingBuff.point[4], first:GetTop() - 16, 14, 14 }
+PartyFrame:Layout()
+flush()
+assert(missingBuff.point[4] > partyDispel.point[4])
+UIParent.rect[3] = first.scale * (first:GetLeft() + first:GetWidth())
+fire("UI_SCALE_CHANGED")
+flush()
+assert(#icons(first, false, true) == 0 and #icons(first, true) == 0)
+UIParent.rect[3] = 900
+first.NotPresentIcon:Hide()
+knownSpells[1459], knownDispels = nil, { Poison = true }
+fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+flush()
+assert(#icons(first, false, true) == 0 and icons(first, true)[1].auraID == 43)
+knownSpells[364342] = true
+local bronze = aura(44)
+bronze.spellID, bronze.name = 381753, "Bendición del Bronce"
+auras.party2.buffs[2] = bronze
+fire("SPELLS_CHANGED")
+flush()
+assert(icons(first, false, true)[1].spellID == 364342 and #icons(second, false, true) == 0)
+first:Hide()
+flush()
+assert(not missingBuff.visible and not partyDispel.visible)
+first:Show()
+flush()
+assert(icons(first, false, true)[1] == missingBuff and icons(first, true)[1] == partyDispel)
+knownSpells[364342] = nil
+auras.party1.debuffs = nil
+fire("SPELLS_CHANGED")
+flush()
 
 -- Raid-style party frames use raid options, including the personal dispel filter.
 PartyFrame.children[2].visible = false

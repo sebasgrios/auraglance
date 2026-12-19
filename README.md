@@ -10,15 +10,15 @@
 
 | Where | What you see |
 | --- | --- |
-| **Party frames** | Buff icons below each member's bars, with stack counts and game tooltips. Enable **Remaining time** for hours, minutes or seconds below each timed buff. The circular cooldown is the default. |
+| **Party frames** | Active buffs appear below each member's bars. To the right, red icons align with the top of the name panel and show buffs your character can provide. Purple icons align with the bottom of the bars and show debuffs your character can dispel. Both match the active buff icon size. Enable **Remaining time** for text below timed icons. The final minute counts down in white seconds. |
 | **Raid and raid-style party frames** | Buffs start at the lower left. Debuffs your character can dispel start at the lower right. Both use a circular cooldown and fill toward the center. |
 | **Settings → AddOns → AuraGlance** | General activation and separate **Party** and **Raid** options. The panel follows the game's language for Spanish and English, with English as the fallback. |
 
-In tight party layouts, the row reduces its gap below the bars and can use smaller icons. It moves beside the frame if it still cannot fit. In compact frames, dispellable debuffs get the available space first.
+Active buff rows in portrait party frames use 16 × 16 UI unit icons with three units between their edges, based on the last visible member's scale. Stack count text uses half the icon height. A row moves beside its frame if it cannot fit below the bars. Dimmed icons in combat show the last displayed buffs when the client temporarily blocks the aura query. In compact frames, dispellable debuffs get the available space first.
 
 ## Install
 
-1. Extract the `AuraGlance` folder from `AuraGlance-v1.0.0.zip` into Forever's `Interface/AddOns/` directory.
+1. Extract the `AuraGlance` folder from the addon ZIP into Forever's `Interface/AddOns/` directory.
 2. Restart the game and enable **AuraGlance** in the AddOns list.
 3. Join a party or raid. Use the **Party** and **Raid** panels to choose which effects to display.
 
@@ -26,7 +26,7 @@ AuraGlance requires no other addons. To build the ZIP, run `python3 scripts/pack
 
 ## Availability
 
-AuraGlance targets **World of Warcraft: Forever**, interface `16001`. It displays aura data the client makes readable to addons. Raid debuff icons indicate effects eligible for dispel by the current character according to the native filter. See the [Forever compatibility notes](docs/FOREVER_FEASIBILITY.md).
+AuraGlance targets **World of Warcraft: Forever**, interface `16001`. It displays aura data the client makes readable to addons. Debuff icons indicate effects eligible for dispel by the current character according to the native filter. Missing-buff indicators check supported spells that your character knows, including Arcane Intellect. See the [Forever compatibility notes](docs/FOREVER_FEASIBILITY.md).
 
 ## Project
 
