@@ -313,16 +313,19 @@ assert(controls.enabled.label == "Activar AuraGlance" and controls.raidBuffs.lab
 -- Default party gap, native text/countdown and hover without mouse clicks.
 grouped = true
 auras.party1 = { buffs = buffList(12) }
+auras.party1.buffs[1].applications, auras.party1.buffs[2].applications = 20, 3
 auras.party2 = { buffs = { aura(9) } }
 fire("GROUP_ROSTER_UPDATE")
 flush()
 local firstIcons = icons(first, false)
-assert(#firstIcons == 7 and #icons(second, false) == 1)
+assert(#firstIcons == 6 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
 assert(firstIcon:GetWidth() == 16 and firstIcon:GetHeight() == 16)
-assert(firstIcons[2].point[4] - firstIcon.point[4] == 17)
+assert(firstIcons[2].point[4] - firstIcon.point[4] == 18)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
-assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
+assert(firstIcon.count.text == 20 and firstIcons[2].count.text == 3)
+assert(firstIcon.count.font[2] == 8 and firstIcons[2].count.font[2] == 8)
+assert(firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
 assert(firstIcon.cooldown.hideNumbers and not firstIcon.durationLabel)
 assert(controls.numericIndicator.label == "Tiempo restante" and AuraGlanceDB.numericIndicator == false)
@@ -334,7 +337,7 @@ auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
-assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 17)
+assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 18)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
 assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 6 and label.textColor[2] == 0.82)
@@ -355,7 +358,7 @@ now = 50
 controls.numericIndicator:SetValue(false)
 flush()
 assert(not ticker and not label:IsVisible() and firstIcon.cooldown:IsVisible())
-assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 17)
+assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 18)
 firstIcon.scripts.OnEnter(firstIcon)
 assert(GameTooltip.aura[1] == "party1" and GameTooltip.aura[2] == 1)
 
@@ -366,7 +369,7 @@ fire("UNIT_AURA", "party1")
 assert(#timers == 1)
 flush()
 assertAllReads("party1", true)
-assert(#reads == 8 and reads[8][2] == "HARMFUL|RAID")
+assert(#reads == 7 and reads[7][2] == "HARMFUL|RAID")
 assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
 
 auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
@@ -399,8 +402,8 @@ auras.party1.buffs = buffList(8)
 controls.numericIndicator:SetValue(true)
 flush()
 local belowIcons = icons(first, false)
-assert(#belowIcons == 7 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
-assert(belowIcons[7].point[4] == 148 and belowIcons[7].point[4] > first:GetWidth())
+assert(#belowIcons == 6 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
+assert(belowIcons[6].point[4] == 136 and belowIcons[6].point[4] > first:GetWidth())
 controls.numericIndicator:SetValue(false)
 auras.party1.buffs = { aura(8) }
 flush()
@@ -441,7 +444,7 @@ for _, numeric in ipairs({ false, true }) do
     local iconSize = firstRow[1]:GetHeight()
     local pitch = firstRow[2].point[4] - firstRow[1].point[4]
     local barGap = first.ManaBar:GetBottom() - (first:GetTop() + firstRow[1].point[5])
-    assert(iconSize == 16 and barGap == 5 and pitch - iconSize == 1, "consistent party buff dimensions")
+    assert(iconSize == 16 and barGap == 5 and pitch - iconSize == 2, "consistent party buff dimensions")
     for index, member in ipairs(standardParty) do
         local row = icons(member, false)
         local icon = assert(row[1], "missing buff for " .. member.unit)
@@ -490,6 +493,7 @@ last.scripts.OnSizeChanged(last)
 flush()
 local upperRow, lowerRow = icons(first, false), icons(last, false)
 assert(lowerRow[1]:GetHeight() == 16)
+assert(upperRow[1].count.font[2] == upperRow[1]:GetHeight() / 2 and lowerRow[1].count.font[2] == 8)
 assert(math.abs(upperRow[1]:GetHeight() * first.scale - lowerRow[1]:GetHeight() * last.scale) < 0.001)
 local upperPitch = (upperRow[2].point[4] - upperRow[1].point[4]) * first.scale
 local lowerPitch = (lowerRow[2].point[4] - lowerRow[1].point[4]) * last.scale

@@ -13,7 +13,7 @@ local partyIconSize = 16
 local maxCompactIconSize = 14
 local partyBarGap, minPartyBarGap = 5, 1
 local durationFontSize = 6
-local buffCellWidth = partyIconSize + 1
+local buffCellWidth = partyIconSize + 2
 local layoutTolerance = 0.001
 local compactBuffGap = 1
 local compactBottomGap = 3
@@ -176,12 +176,22 @@ function View.Attach(state)
     state.root = root
 end
 
-local function positionIcon(icon, root, size, anchor, x, y)
-    if icon.size ~= size or icon.x ~= x or icon.y ~= y or icon.anchor ~= anchor then
+local function positionIcon(icon, root, anchor, x, row)
+    local size, y = row.size, row.dy
+    if icon.size ~= size then
         icon:SetSize(size, size)
+        if row.party and not row.harmful and not row.borderColor then
+            local face, _, flags = icon.count:GetFont()
+            if face then
+                icon.count:SetFont(face, size / 2, flags)
+            end
+        end
+        icon.size = size
+    end
+    if icon.x ~= x or icon.y ~= y or icon.anchor ~= anchor then
         icon:ClearAllPoints()
         icon:SetPoint(anchor, root, anchor, x, y)
-        icon.size, icon.x, icon.y, icon.anchor = size, x, y, anchor
+        icon.x, icon.y, icon.anchor = x, y, anchor
     end
 end
 
@@ -236,7 +246,7 @@ local function showIcon(root, icons, index, unit, aura, anchor, x, row)
             icon.border:SetVertexColor(0.8, 0, 0)
         end
     end
-    positionIcon(icon, root, row.size, anchor, x, row.dy)
+    positionIcon(icon, root, anchor, x, row)
     icon:Show()
     if tooltipOwned and GameTooltip:IsOwned(icon) then
         showTooltip(icon)
@@ -257,7 +267,7 @@ local function retainPartyBuffs(state, row, count)
             hideTooltip(icon)
             icon.auraID = nil
         end
-        positionIcon(icon, state.root, row.size, "TOPLEFT", state.slots[index], row.dy)
+        positionIcon(icon, state.root, "TOPLEFT", state.slots[index], row)
     end
     return count
 end

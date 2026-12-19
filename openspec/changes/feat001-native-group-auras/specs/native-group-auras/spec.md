@@ -7,12 +7,12 @@ The addon SHALL render readable active buff icons on visible native party member
 #### Scenario: Standard party buff changes
 
 - **WHEN** a native party member gains a readable buff with multiple applications
-- **THEN** the row below its portrait shows the native icon and count, with remaining duration and the native tooltip when the fields are available
+- **THEN** the row below its portrait shows the native icon and a stack count at half the icon height, with remaining duration and the native tooltip when the fields are available
 
 #### Scenario: Party spacing is constrained
 
 - **WHEN** there is limited vertical space below the status bars
-- **THEN** all visible members use 16 × 16 UI unit icons with one unit between icon edges, measured at the last visible member's scale
+- **THEN** all visible members use 16 × 16 UI unit icons with two units between icon edges, measured at the last visible member's scale
 - **AND** the rows keep the five-unit vertical gap below the bars wherever numeric duration text fits below the icons and above the next frame's artwork
 - **AND** a row that cannot fit below the bars uses the side of the portrait at the shared icon size and horizontal spacing
 
