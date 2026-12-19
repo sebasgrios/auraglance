@@ -470,13 +470,13 @@ end
 function View.UpdatePartyStyle(visibleMembers, options)
     -- Members are discovered from the bottom of the native stack.
     local last = visibleMembers[1]
-    if not last or not options.partyBuffs then
+    if not last then
         return
     end
 
     local scale = last.native:GetEffectiveScale()
     local gap = partyBarGap
-    if usesNumericPartyTimer(options) then
+    if options.partyBuffs and usesNumericPartyTimer(options) then
         for _, state in ipairs(visibleMembers) do
             local frame = state.native
             local frameScale = frame:GetEffectiveScale()
@@ -494,11 +494,15 @@ function View.UpdatePartyStyle(visibleMembers, options)
     partyStyle.scale, partyStyle.gap = scale, gap
 end
 
+local function partyScaleRatio(scale)
+    return partyStyle.scale and partyStyle.scale / scale or 1
+end
+
 local function placePartyRow(state, unit, row, bottom, height, scale)
     local frame = state.native
     local parent = frame:GetParent()
     local gap = parent and parent.spacing or 10
-    local ratio = partyStyle.scale and partyStyle.scale / scale or 1
+    local ratio = partyScaleRatio(scale)
     row.size, row.cellWidth, row.spacing = partyIconSize * ratio, buffCellWidth * ratio, 0
     local labelHeight = row.numeric and durationFontSize or 0
     local barLeft, barBottom = partyBarEdges(frame, bottom, scale)
@@ -535,31 +539,45 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
     return placeRow(state, unit, row)
 end
 
-local function placePartySupportRows(state, unit, row, options, bottom, width, height, scale, size)
-    if not UIParent or size <= 0 or height < size + 2 * margin then
+local function placePartySupportRows(state, unit, row, options, bottom, width, height, scale)
+    local size = partyIconSize * partyScaleRatio(scale)
+    if not UIParent or height < size then
         return 0, 0
     end
-    addBlocker(state, state.native.NotPresentIcon, scale)
+    local frame = state.native
+    addBlocker(state, frame.NotPresentIcon, scale)
     local screenScale = UIParent:GetEffectiveScale() / scale
     local screenTop = UIParent:GetHeight() * screenScale
     row.left = math.max(0, row.frameRight + margin)
     row.width = math.min(width, UIParent:GetWidth() * screenScale - row.left)
     row.party, row.numeric, row.size, row.spacing = true, false, size, maxIconGap
 
+    -- Align with the trim around the name and bars beside the portrait.
+    local frameTop = bottom + height
+    local name = frame.Name
+    local nameTop = name and name:IsVisible() and scaledTop(name, scale)
+    local art = frame.Texture
+    local artTop = not nameTop and art and art:IsVisible() and scaledTop(art, scale)
+    local upperTop = math.min(frameTop, nameTop and nameTop + 2 or artTop or frameTop)
+    local barLeft, barBottom = partyBarEdges(frame, bottom, scale)
+    local lowerBottom = barLeft and math.max(bottom, barBottom - 1) or bottom
+
     local dispelCount, missingCount = 0, 0
-    local lowerBottom = bottom + margin
     if lowerBottom >= 0 and lowerBottom + size <= screenTop then
         row.harmful, row.borderColor = true, partyDispelBorder
-        row.bottom, row.dy = lowerBottom, margin + size - height
+        row.bottom, row.dy = lowerBottom, lowerBottom + size - frameTop
         dispelCount = placeRow(state, unit, row)
     end
 
-    local upperBottom = bottom + height - margin - size
-    local minUpperBottom = dispelCount > 0 and lowerBottom + size + margin or 0
+    local upperBottom = upperTop - size
     if options.partyBuffs and Auras.HasKnownPartyBuffs()
-        and upperBottom >= minUpperBottom and upperBottom + size <= screenTop then
+        and upperBottom >= 0 and upperTop <= screenTop then
+        if dispelCount > 0 and upperBottom < lowerBottom + size then
+            addBounds(state, row.frameLeft + state.slots[1], lowerBottom,
+                row.frameLeft + state.slots[dispelCount] + size, lowerBottom + size)
+        end
         row.harmful, row.borderColor = false, missingBuffBorder
-        row.bottom, row.dy = upperBottom, -margin
+        row.bottom, row.dy = upperBottom, upperTop - frameTop
         missingCount = placeRow(state, unit, row)
     end
     return missingCount, dispelCount
@@ -584,7 +602,6 @@ function View.Render(state, unit, options)
     row.borderColor = nil
     row.frameLeft, row.frameRight = left, left + width
     row.left, row.width = left, width
-    local buffSize = nativeAuraMetrics(BuffFrame, scale)
     if state.kind == "party" then
         local pet = frame.PetFrame
         addBlocker(state, frame.AuraFrameContainer, scale)
@@ -593,8 +610,7 @@ function View.Render(state, unit, options)
         if options.partyBuffs then
             buffCount = placePartyRow(state, unit, row, bottom, height, scale)
         end
-        missingCount, debuffCount = placePartySupportRows(state, unit, row, options, bottom, width, height, scale,
-            math.min(buffSize, maxCompactIconSize))
+        missingCount, debuffCount = placePartySupportRows(state, unit, row, options, bottom, width, height, scale)
     else
         addBlocker(state, frame.name, scale, true)
         addBlocker(state, frame.roleIcon, scale)
@@ -608,7 +624,7 @@ function View.Render(state, unit, options)
         local offset = compactBottomGap + powerHeight
         row.left, row.width = left + margin, width - 2 * margin
         row.bottom, row.dy = bottom + offset, offset
-        buffSize = math.min(buffSize, maxCompactIconSize)
+        local buffSize = math.min(nativeAuraMetrics(BuffFrame, scale), maxCompactIconSize)
         if options.raidDispels then
             local debuffSize, debuffSpacing = nativeAuraMetrics(DebuffFrame, scale)
             debuffSize = math.min(debuffSize, maxCompactIconSize)

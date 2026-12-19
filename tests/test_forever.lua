@@ -557,6 +557,8 @@ flush()
 
 -- Standard portrait frames use native icons in separate red and purple rows.
 controls.numericIndicator:SetValue(false)
+first.Name = CreateFrame("FontString", nil, first)
+first.Name.rect, first.Name.scale = { first:GetLeft() + 48, first:GetTop() - 19, 55, 12 }, first.scale
 knownSpells[1459], knownDispels = true, { Curse = true }
 local intellect = aura(41)
 intellect.spellID, intellect.sourceUnit = 1459, "party4"
@@ -567,6 +569,11 @@ fire("SPELLS_CHANGED")
 flush()
 local missingBuff = assert(icons(first, false, true)[1])
 local partyDispel = assert(icons(first, true)[1])
+local activeBuff = assert(icons(first, false)[1])
+assert(missingBuff:GetWidth() == activeBuff:GetWidth() and missingBuff:GetHeight() == activeBuff:GetHeight())
+assert(partyDispel:GetWidth() == activeBuff:GetWidth() and partyDispel:GetHeight() == activeBuff:GetHeight())
+assert(first:GetTop() + missingBuff.point[5] == first.Name:GetTop() + 2)
+assert(first:GetTop() + partyDispel.point[5] - partyDispel:GetHeight() == first.ManaBar:GetBottom() - 1)
 assert(#icons(first, true) == 1 and partyDispel.auraID == 42)
 assert(#icons(first, false) == 1 and #icons(second, false, true) == 0)
 assert(missingBuff.spellID == 1459 and missingBuff.texture.art == 11459)
@@ -576,6 +583,20 @@ assert(missingBuff.point[1] == "TOPLEFT" and partyDispel.point[1] == "TOPLEFT")
 assert(missingBuff.point[4] == partyDispel.point[4] and missingBuff.point[4] > first:GetWidth())
 assert(missingBuff.point[5] > partyDispel.point[5] + partyDispel:GetHeight())
 assert(not missingBuff.clicks and not partyDispel.clicks)
+
+-- Health-only frames keep both rows at their edges even when the icons need separate columns.
+first.HealthBarContainer.rect = { first:GetLeft() + 47, first:GetTop() - 30, 70, 10 }
+first.ManaBar:Hide()
+PartyFrame:Layout()
+flush()
+assert(icons(first, false, true)[1] == missingBuff and icons(first, true)[1] == partyDispel)
+assert(first:GetTop() + missingBuff.point[5] == first.Name:GetTop() + 2)
+assert(first:GetTop() + partyDispel.point[5] - partyDispel:GetHeight() == first.HealthBarContainer:GetBottom() - 1)
+assert(missingBuff.point[4] >= partyDispel.point[4] + partyDispel:GetWidth())
+first.ManaBar:Show()
+PartyFrame:Layout()
+flush()
+
 missingBuff.scripts.OnEnter(missingBuff)
 assert(GameTooltip:IsOwned(missingBuff) and GameTooltip.spellID == 1459)
 

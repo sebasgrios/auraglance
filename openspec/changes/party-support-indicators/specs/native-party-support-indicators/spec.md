@@ -2,7 +2,7 @@
 
 ### Requirement: Missing party buff indicators
 
-AuraGlance SHALL show a native icon with a subtle red border outside the upper-right edge of a visible standard party frame when its member is confirmed to lack a supported party buff known by the current character.
+AuraGlance SHALL show a native icon with a subtle red border outside the right edge of a visible standard party frame when its member is confirmed to lack a supported party buff known by the current character. The icon SHALL match the active buff icon size and align with the visible trim above the name.
 
 #### Scenario: A mage can provide Arcane Intellect
 
@@ -17,7 +17,7 @@ AuraGlance SHALL show a native icon with a subtle red border outside the upper-r
 
 ### Requirement: Personal party dispel indicators
 
-AuraGlance SHALL show readable debuffs filtered by the current character's native dispel capability outside the lower-right edge of the standard party frame, below the missing-buff row, with purple borders in the same style.
+AuraGlance SHALL show readable debuffs filtered by the current character's native dispel capability outside the right edge of the standard party frame. The icons SHALL match the active buff icon size, align with the visible trim below the lowest status bar and use purple borders in the same style.
 
 #### Scenario: A member has both eligible and ineligible debuffs
 
