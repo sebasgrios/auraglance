@@ -14,7 +14,7 @@
 | **Raid and raid-style party frames** | Buffs start at the lower left. Debuffs your character can dispel start at the lower right. Both use a circular cooldown and fill toward the center. |
 | **Settings → AddOns → AuraGlance** | General activation and separate **Party** and **Raid** options. The panel follows the game's language for Spanish and English, with English as the fallback. |
 
-Active buff rows in portrait party frames use the final member's full-size icons and spacing. A row moves beside its frame if the icons cannot fit below the bars. In compact frames, dispellable debuffs get the available space first.
+Active buff rows in portrait party frames use 16 × 16 UI unit icons and shared spacing based on the last visible member's scale. A row moves beside its frame if the icons cannot fit below the bars. In compact frames, dispellable debuffs get the available space first.
 
 ## Install
 

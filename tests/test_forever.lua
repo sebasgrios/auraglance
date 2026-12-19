@@ -316,7 +316,8 @@ flush()
 local firstIcons = icons(first, false)
 assert(#firstIcons == 5 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
-assert(firstIcon:GetHeight() == 18 and firstIcons[2].point[4] - firstIcon.point[4] == 21)
+assert(firstIcon:GetWidth() == 16 and firstIcon:GetHeight() == 16)
+assert(firstIcons[2].point[4] - firstIcon.point[4] == 21)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
 assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
@@ -375,7 +376,7 @@ auras.party2 = nil
 second:Hide()
 fire("GROUP_ROSTER_UPDATE")
 flush()
-assert(firstIcon:GetHeight() == 18 and #icons(second, false) == 0)
+assert(firstIcon:GetHeight() == 16 and #icons(second, false) == 0)
 assert(firstIcon.point[4] == 44 and firstIcon.point[5] == -58)
 first.AuraFrameContainer = CreateFrame("Frame", nil, first)
 first.AuraFrameContainer.rect = { 72, 210, 0, 0 }
@@ -406,13 +407,13 @@ first.scale, second.scale = 0.8, 0.8
 first.ManaBar.scale, first.HealthBarContainer.scale = 0.8, 0.8
 fire("UI_SCALE_CHANGED")
 flush()
-assert(firstIcon.point[4] == first:GetWidth() + PartyFrame.spacing and firstIcon:GetHeight() == 18)
+assert(firstIcon.point[4] == first:GetWidth() + PartyFrame.spacing and firstIcon:GetHeight() == 16)
 assert(#icons(second, false) == 1)
 PartyFrame.spacing = 26
 second.rect[2] = first:GetBottom() - PartyFrame.spacing - second:GetHeight()
 PartyFrame:Layout()
 flush()
-assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -51 and firstIcon:GetHeight() == 18)
+assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -51 and firstIcon:GetHeight() == 16)
 
 -- Preserve the row below every member with the same size and spacing in both indicator modes.
 PartyFrame.spacing = 10
@@ -435,7 +436,7 @@ for _, numeric in ipairs({ false, true }) do
     local iconSize = firstRow[1]:GetHeight()
     local pitch = firstRow[2].point[4] - firstRow[1].point[4]
     local barGap = first.ManaBar:GetBottom() - (first:GetTop() + firstRow[1].point[5])
-    assert(iconSize == 18 and barGap == 5 and pitch == 21, "the party must use the final member's full-size row")
+    assert(iconSize == 16 and barGap == 5 and pitch == 21, "the party must use consistent buff dimensions")
     for index, member in ipairs(standardParty) do
         local row = icons(member, false)
         local icon = assert(row[1], "missing buff for " .. member.unit)
@@ -468,7 +469,7 @@ rescale(last.ManaBar, 0.7)
 last.scripts.OnSizeChanged(last)
 flush()
 local upperRow, lowerRow = icons(first, false), icons(last, false)
-assert(lowerRow[1]:GetHeight() == 18)
+assert(lowerRow[1]:GetHeight() == 16)
 assert(math.abs(upperRow[1]:GetHeight() * first.scale - lowerRow[1]:GetHeight() * last.scale) < 0.001)
 local upperPitch = (upperRow[2].point[4] - upperRow[1].point[4]) * first.scale
 local lowerPitch = (lowerRow[2].point[4] - lowerRow[1].point[4]) * last.scale

@@ -12,7 +12,7 @@ The addon SHALL render readable active buff icons on visible native party member
 #### Scenario: Party spacing is constrained
 
 - **WHEN** there is limited vertical space below the status bars
-- **THEN** all visible members use the last visible member's full-size icons, horizontal spacing and gap below the bars
+- **THEN** all visible members use 16 × 16 UI unit icons with the same horizontal spacing and gap below the bars, measured at the last visible member's scale
 - **AND** numeric duration labels move inside the icons across the party if the icons fit below the bars but the labels would overlap the next frame
 - **AND** a row whose icons cannot fit below the bars uses the side of the portrait at the shared icon size and spacing
 

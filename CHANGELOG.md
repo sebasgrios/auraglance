@@ -4,7 +4,7 @@
 
 ## 1.1.0 candidate
 
-- Use the last portrait member's full-size icons and spacing for active party buffs. Show numeric timers inside the icons if the text would overlap the next frame.
+- Use 16 × 16 UI unit icons and shared spacing for active party buffs, based on the last visible member's scale. Show numeric timers inside the icons if the text would overlap the next frame.
 - Show missing learned party buffs in red and personally dispellable debuffs in purple outside the right edge of portrait party frames.
 
 ## 1.0.0

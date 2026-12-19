@@ -9,6 +9,7 @@ local margin = 2
 local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
 local maxIconSize = 18
+local partyIconSize = 16
 local maxCompactIconSize = 14
 local partyBarGap = 5
 local durationFontSize = 6
@@ -18,7 +19,7 @@ local compactBuffGap = 1
 local compactBottomGap = 3
 local missingBuffBorder = { 0.9, 0.35, 0.35, 0.85 }
 local partyDispelBorder = { 0.68, 0.4, 0.92, 0.85 }
-local partyStyle = { size = maxIconSize, durationInside = false }
+local partyStyle = { durationInside = false }
 local timedIcons = {}
 local durationTicker
 
@@ -392,7 +393,6 @@ function View.UpdatePartyStyle(visibleMembers, options)
     end
 
     local scale = last.native:GetEffectiveScale()
-    local size = nativeAuraMetrics(BuffFrame, scale)
     local durationInside = false
     if usesNumericPartyTimer(options) then
         for _, state in ipairs(visibleMembers) do
@@ -402,7 +402,7 @@ function View.UpdatePartyStyle(visibleMembers, options)
             local lowerLimit = partyLowerLimit(state.nextFrame, frameScale)
             if Auras.IsReadable(bottom) and bottom and lowerLimit then
                 local _, barBottom = partyBarEdges(frame, bottom, frameScale)
-                local room = barBottom - lowerLimit - (size + partyBarGap) * (scale / frameScale)
+                local room = barBottom - lowerLimit - (partyIconSize + partyBarGap) * (scale / frameScale)
                 -- Keep the last member's full-size row when only the duration text would overlap.
                 if room >= -layoutTolerance and room < durationHeight - layoutTolerance then
                     durationInside = true
@@ -411,7 +411,7 @@ function View.UpdatePartyStyle(visibleMembers, options)
             end
         end
     end
-    partyStyle.scale, partyStyle.size, partyStyle.durationInside = scale, size, durationInside
+    partyStyle.scale, partyStyle.durationInside = scale, durationInside
 end
 
 local function placePartyRow(state, unit, row, bottom, height, scale)
@@ -419,7 +419,7 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
     local parent = frame:GetParent()
     local gap = parent and parent.spacing or 10
     local ratio = partyStyle.scale and partyStyle.scale / scale or 1
-    row.size, row.cellWidth, row.spacing = partyStyle.size * ratio, buffCellWidth * ratio, 0
+    row.size, row.cellWidth, row.spacing = partyIconSize * ratio, buffCellWidth * ratio, 0
     row.durationInside = partyStyle.durationInside
     local labelHeight = row.numeric and not row.durationInside and durationHeight or 0
     local barLeft, barBottom = partyBarEdges(frame, bottom, scale)
