@@ -50,6 +50,7 @@ The addon SHALL support its activation, visibility and indicator settings throug
 
 - **WHEN** the user checks Remaining time in the Party settings
 - **THEN** readable remaining durations appear centered below party icons in hours, minutes or seconds
+- **AND** durations over 60 seconds are yellow, and the final 60 seconds count down one second at a time in white
 - **AND** clearing the checkbox switches timed icons to the circular cooldown and preserves buff spacing
 - **AND** raid icons remain inside the member frame and use circular cooldowns
 

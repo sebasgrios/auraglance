@@ -31,20 +31,20 @@ local function updateDuration(icon, now)
         return
     end
 
+    local lastMinute = seconds <= 60
     local format, amount
-    if seconds >= 5400 then
-        format, amount = HOUR_ONELETTER_ABBR or "%d h", math.ceil(seconds / 3600)
-    elseif seconds >= 90 then
-        format, amount = MINUTE_ONELETTER_ABBR or "%d m", math.ceil(seconds / 60)
-    else
+    if lastMinute then
         format, amount = SECOND_ONELETTER_ABBR or "%d s", math.ceil(seconds)
+    elseif seconds >= 5400 then
+        format, amount = HOUR_ONELETTER_ABBR or "%d h", math.ceil(seconds / 3600)
+    else
+        format, amount = MINUTE_ONELETTER_ABBR or "%d m", math.ceil(seconds / 60)
     end
     if icon.durationFormat ~= format or icon.durationAmount ~= amount then
         icon.durationLabel:SetText(string.format(format, amount))
         icon.durationFormat, icon.durationAmount = format, amount
     end
-    local warning = BUFF_DURATION_WARNING_TIME and seconds < BUFF_DURATION_WARNING_TIME
-    local color = warning and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
+    local color = lastMinute and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
     if color and icon.durationColor ~= color then
         icon.durationLabel:SetTextColor(color.r, color.g, color.b)
         icon.durationColor = color

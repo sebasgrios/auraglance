@@ -332,6 +332,7 @@ assert(controls.numericIndicator.label == "Tiempo restante" and AuraGlanceDB.num
 assert(controls.enabled.category == "AuraGlance")
 assert(controls.numericIndicator.category == "Grupo" and controls.partyBuffs.category == "Grupo")
 assert(controls.raidBuffs.category == "Banda" and controls.raidDispels.category == "Banda")
+auras.party1.buffs[1].expirationTime = now + 61
 auras.party1.buffs[2].expirationTime = now + 3600
 auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
@@ -340,21 +341,24 @@ local numericIcons = icons(first, false)
 assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 19)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
-assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 6 and label.textColor[2] == 0.82)
+assert(label:IsVisible() and label.text:match(" m$") and label.textColor[2] == 0.82)
+assert(label.template == "GameFontNormalSmall" and label.font[2] == 6)
 assert(label.point[1] == "TOP" and label.point[2] == firstIcon and label.point[3] == "BOTTOM")
 assert(label.point[4] == 0 and label.point[5] == 0)
 assert(numericIcons[2].durationLabel.text == "60 m" and numericIcons[3].durationLabel.text == "2 h")
 assert(firstIcon.point[4] == first:GetWidth() + PartyFrame.spacing)
-now, reads = 51, {}
+reads = {}
+for elapsed = 1, 60 do
+    now = 50 + elapsed
+    ticker.tick()
+    assert(label.text == string.format("%d s", 61 - elapsed))
+    assert(label.textColor[1] == 1 and label.textColor[2] == 1 and label.textColor[3] == 1)
+end
+now = 111
 ticker.tick()
-assert(label.text == "39 s" and #reads == 0)
-now = 65
-ticker.tick()
-assert(label.text == "25 s" and label.textColor[2] == 1)
-now = 90
-ticker.tick()
-assert(not label:IsVisible())
+assert(not label:IsVisible() and #reads == 0)
 now = 50
+auras.party1.buffs[1].expirationTime = 90
 controls.numericIndicator:SetValue(false)
 flush()
 assert(not ticker and not label:IsVisible() and firstIcon.cooldown:IsVisible())
