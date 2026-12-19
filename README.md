@@ -18,7 +18,7 @@ In tight party layouts, the row reduces its gap below the bars and can use small
 
 ## Install
 
-1. Extract the `AuraGlance` folder from `AuraGlance-v1.0.0.zip` into Forever's `Interface/AddOns/` directory.
+1. Extract the `AuraGlance` folder from the addon ZIP into Forever's `Interface/AddOns/` directory.
 2. Restart the game and enable **AuraGlance** in the AddOns list.
 3. Join a party or raid. Use the **Party** and **Raid** panels to choose which effects to display.
 
