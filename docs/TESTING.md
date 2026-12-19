@@ -21,7 +21,7 @@ All scenarios below await real-client validation. Record the ZIP or commit, loca
 
 | Scenario | Expected evidence |
 | --- | --- |
-| Solo, 2–5 player party, pets, raid-style party | Correct visibility. In stacked portrait frames, check that buffs stay below each member's bars in both duration modes whenever they fit. In tight gaps, check that the row uses smaller icons if needed and moves beside the frame if it still cannot fit. In compact mode, check the rows inside each frame. No overlap with the next member, pet or native aura row. |
+| Solo, 2–5 player party, pets, raid-style party | Correct visibility. In stacked portrait frames, check that buffs use the same icon size, horizontal spacing and gap below the bars for every member, including the last. Check both duration modes. A row may move beside the frame if it still cannot fit below at that size. In compact mode, check the rows inside each frame. No overlap with the next member, pet or native aura row. |
 | 10, 20 and full raids, subgroup layouts, role sorting | Correct members and frame reuse. No pet or duplicate flagged-unit overlays. Compare all native aura layouts for corner conflicts. |
 | Joins, leaves, disconnect, death, out of range, party-to-raid and back | No stale icons or tooltips. Native availability and range presentation remains in effect. |
 | Buff application, stacked refresh, expiration and removal | Native icon, stack, timer and tooltip follow the current instance. |

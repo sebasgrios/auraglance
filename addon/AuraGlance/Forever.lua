@@ -9,6 +9,7 @@ end
 
 local driver = CreateFrame("Frame")
 local states, dirty, byUnit = {}, {}, {}
+local visibleParty = {}
 local database
 local scheduled, discoverParty, discoverCompactParty, discoverRaid
 local hookedParty, hookedCompact
@@ -72,6 +73,11 @@ local function queue(state)
     requestFlush()
 end
 
+local function requestPartyLayout()
+    discoverParty = true
+    requestFlush()
+end
+
 local function track(frame, kind)
     local state = states[frame]
     if not state then
@@ -91,13 +97,22 @@ local function track(frame, kind)
             bindUnit(state, nil)
             View.Clear(state)
             if kind == "party" then
-                discoverParty = true
-                requestFlush()
+                requestPartyLayout()
             end
         end)
-        frame:HookScript("OnSizeChanged", function()
-            queue(state)
-        end)
+        if kind == "party" then
+            frame:HookScript("OnSizeChanged", requestPartyLayout)
+            for _, key in ipairs({ "ManaBar", "HealthBarContainer" }) do
+                local bar = frame[key]
+                if bar then
+                    bar:HookScript("OnShow", requestPartyLayout)
+                    bar:HookScript("OnHide", requestPartyLayout)
+                    bar:HookScript("OnSizeChanged", requestPartyLayout)
+                end
+            end
+        else
+            frame:HookScript("OnSizeChanged", function() queue(state) end)
+        end
     end
     queue(state)
     return state
@@ -128,17 +143,23 @@ local function updatePartyFrames()
     if not (PartyFrame and PartyFrame.GetPartyMemberFrame) then
         return
     end
-    local nextFrame
+    local nextFrame, visibleCount = nil, 0
     for index = MAX_PARTY_MEMBERS or 4, 1, -1 do
         local frame = PartyFrame:GetPartyMemberFrame(index)
         if frame then
             local state = track(frame, "party")
             state.nextFrame = nextFrame
             if frame:IsVisible() then
+                visibleCount = visibleCount + 1
+                visibleParty[visibleCount] = state
                 nextFrame = frame
             end
         end
     end
+    for index = visibleCount + 1, #visibleParty do
+        visibleParty[index] = nil
+    end
+    View.UpdatePartyStyle(visibleParty, database)
 end
 
 local function updateRaidFrames()
@@ -194,6 +215,7 @@ requestFlush = function()
 end
 
 local function refreshAll()
+    discoverParty = true
     for _, state in pairs(states) do
         dirty[state] = true
     end

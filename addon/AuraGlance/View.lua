@@ -18,6 +18,7 @@ local compactBuffGap = 1
 local compactBottomGap = 3
 local missingBuffBorder = { 0.9, 0.35, 0.35, 0.85 }
 local partyDispelBorder = { 0.68, 0.4, 0.92, 0.85 }
+local partyStyle = { size = maxIconSize, gap = partyBarGap }
 local timedIcons = {}
 local durationTicker
 
@@ -309,7 +310,7 @@ local function placeRow(state, unit, row)
     local labelHeight = row.numeric and durationHeight or 0
     local cellWidth = size
     if not row.harmful and not row.borderColor then
-        cellWidth = row.party and math.max(size, buffCellWidth) or size + compactBuffGap
+        cellWidth = row.party and row.cellWidth or size + compactBuffGap
     end
     local side = (cellWidth - size) / 2
     local step = cellWidth + row.spacing
@@ -350,46 +351,93 @@ local function placeRow(state, unit, row)
     return count
 end
 
-local function placePartyRow(state, unit, row, bottom, height, scale)
-    local frame = state.native
-    local parent = frame:GetParent()
-    local gap = parent and parent.spacing or 10
-    local nextFrame = state.nextFrame
-    local nextTop = nextFrame and nextFrame:IsVisible() and nextFrame:GetTop()
-    local labelHeight = row.numeric and durationHeight or 0
+local function partyBarEdges(frame, bottom, scale)
     local bars = frame.ManaBar
     if not bars or not bars:IsVisible() then
         bars = frame.HealthBarContainer
     end
-    local barLeft, barBottom
     if bars and bars:IsVisible() then
         local left, lowerEdge = bars:GetLeft(), bars:GetBottom()
         if Auras.IsReadable(left) and Auras.IsReadable(lowerEdge) and left and lowerEdge then
             local ratio = bars:GetEffectiveScale() / scale
-            barLeft, barBottom = left * ratio, lowerEdge * ratio
+            return left * ratio, lowerEdge * ratio
         end
     end
-    local belowLeft = barLeft or row.frameLeft + 44
-    local belowTop = (barBottom or bottom) - partyBarGap
-    local belowSize
-    if Auras.IsReadable(nextTop) then
-        local lowerLimit = nextTop and math.max(0, nextTop * (nextFrame:GetEffectiveScale() / scale)) or 0
-        local available = belowTop - lowerLimit - labelHeight
-        -- Tight party stacks can fit the row by reducing the gap before shrinking the icons.
-        local recoveredGap = math.min(math.max(0, row.size - available), partyBarGap - minPartyBarGap)
-        belowTop = belowTop + recoveredGap
-        belowSize = math.min(row.size, available + recoveredGap)
+    return nil, bottom
+end
+
+local function partyLowerLimit(nextFrame, scale)
+    if not nextFrame or not nextFrame:IsVisible() then
+        return 0
+    end
+    local top = nextFrame:GetTop()
+    if Auras.IsReadable(top) and top then
+        return math.max(0, top * (nextFrame:GetEffectiveScale() / scale))
+    end
+end
+
+local function usesNumericPartyTimer(options)
+    return options.numericIndicator and C_Timer.NewTicker and GetTime
+end
+
+function View.UpdatePartyStyle(visibleMembers, options)
+    local first = visibleMembers[1]
+    if not first or not options.partyBuffs then
+        return
     end
 
-    local cellWidth = math.max(row.size, buffCellWidth)
+    local scale = first.native:GetEffectiveScale()
+    for index = 2, #visibleMembers do
+        scale = math.min(scale, visibleMembers[index].native:GetEffectiveScale())
+    end
+    local size = nativeAuraMetrics(BuffFrame, scale)
+    local minimumSize = math.min(size, minPartyIconSize)
+    local labelHeight = usesNumericPartyTimer(options) and durationHeight or 0
+    local available
+    for _, state in ipairs(visibleMembers) do
+        local frame = state.native
+        local frameScale = frame:GetEffectiveScale()
+        local ratio = frameScale / scale
+        local bottom = frame:GetBottom()
+        local lowerLimit = partyLowerLimit(state.nextFrame, frameScale)
+        if Auras.IsReadable(bottom) and bottom and lowerLimit then
+            local _, barBottom = partyBarEdges(frame, bottom, frameScale)
+            local room = (barBottom - lowerLimit - labelHeight) * ratio
+            -- Rows that must go beside the frame still use the shared style.
+            if room >= minimumSize + minPartyBarGap then
+                available = math.min(available or room, room)
+            end
+        end
+    end
+    local gap = partyBarGap
+    if available then
+        gap = math.max(minPartyBarGap, math.min(gap, available - size))
+        size = math.min(size, available - gap)
+    end
+    partyStyle.scale, partyStyle.size, partyStyle.gap = scale, size, gap
+end
+
+local function placePartyRow(state, unit, row, bottom, height, scale)
+    local frame = state.native
+    local parent = frame:GetParent()
+    local gap = parent and parent.spacing or 10
+    local ratio = partyStyle.scale and partyStyle.scale / scale or 1
+    row.size, row.cellWidth, row.spacing = partyStyle.size * ratio, buffCellWidth * ratio, 0
+    local labelHeight = row.numeric and durationHeight or 0
+    local barLeft, barBottom = partyBarEdges(frame, bottom, scale)
+    local belowLeft = barLeft or row.frameLeft + 44
+    local belowTop = barBottom - partyStyle.gap * ratio
+    local lowerLimit = partyLowerLimit(state.nextFrame, scale)
+
+    local cellWidth = row.cellWidth
     local screenRight = UIParent and UIParent:GetWidth() * UIParent:GetEffectiveScale() / scale
     local belowWidth = screenRight and math.min(row.width, screenRight - belowLeft) or row.width
     row.party = true
-    if belowSize and belowSize >= math.min(row.size, minPartyIconSize) and belowWidth >= cellWidth then
-        row.left, row.width, row.size = belowLeft, belowWidth, belowSize
+    -- Allow for rounding when converting the shared metrics between frame scales.
+    if lowerLimit and belowTop - row.size - labelHeight >= lowerLimit - 0.001 and belowWidth >= cellWidth then
+        row.left, row.width = belowLeft, belowWidth
         row.dy = belowTop - bottom - height
     else
-        -- Keep a full-size row at the side if the gap below is still too small.
         row.left = row.frameRight + gap
         row.dy = -gap
         if screenRight then
@@ -446,7 +494,7 @@ function View.Render(state, unit, options)
     end
 
     local scale = frame:GetEffectiveScale()
-    local numeric = state.kind == "party" and options.numericIndicator and C_Timer.NewTicker and GetTime
+    local numeric = state.kind == "party" and usesNumericPartyTimer(options)
     local buffCount, debuffCount, missingCount = 0, 0, 0
     state.blockerCount, state.blockedGeometry = 0, false
     local row = state.row or {}
@@ -462,7 +510,6 @@ function View.Render(state, unit, options)
         addBlocker(state, pet, scale)
         addBlocker(state, pet and pet.AuraFrameContainer, scale)
         if options.partyBuffs then
-            row.size, row.spacing = buffSize, 0
             buffCount = placePartyRow(state, unit, row, bottom, height, scale)
         end
         missingCount, debuffCount = placePartySupportRows(state, unit, row, options, bottom, width, height, scale,

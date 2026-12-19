@@ -414,7 +414,7 @@ PartyFrame:Layout()
 flush()
 assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -51 and firstIcon:GetHeight() == 18)
 
--- Preserve the row below every member at the native spacing in both indicator modes.
+-- Preserve the row below every member with the same size and spacing in both indicator modes.
 PartyFrame.spacing = 10
 for index = 3, 4 do
     local member = CreateFrame("Button", nil, PartyFrame)
@@ -425,25 +425,54 @@ for index, member in ipairs(standardParty) do
     member.rect = { 20, 300 - (index - 1) * 63, 120, 53 }
     member.ManaBar = member.ManaBar or CreateFrame("StatusBar", nil, member)
     member.ManaBar.rect, member.ManaBar.scale = { 64, member:GetTop() - 38, 74, 7 }, member.scale
-    auras[member.unit] = { buffs = { aura(index) } }
+    auras[member.unit] = { buffs = { aura(index), aura(index + 10) } }
 end
 for _, numeric in ipairs({ false, true }) do
     controls.numericIndicator:SetValue(numeric)
     PartyFrame:Layout()
     flush()
+    local firstRow = icons(first, false)
+    local iconSize = firstRow[1]:GetHeight()
+    local pitch = firstRow[2].point[4] - firstRow[1].point[4]
+    local barGap = first.ManaBar:GetBottom() - (first:GetTop() + firstRow[1].point[5])
     for index, member in ipairs(standardParty) do
-        local icon = assert(icons(member, false)[1], "missing buff for " .. member.unit)
+        local row = icons(member, false)
+        local icon = assert(row[1], "missing buff for " .. member.unit)
         assert(icon.point[4] == member.ManaBar:GetLeft() - member:GetLeft(), "buff beside " .. member.unit)
         local top = member:GetTop() + icon.point[5]
-        assert(top < member.ManaBar:GetBottom())
+        assert(icon:GetHeight() == iconSize, "different buff size for " .. member.unit)
+        assert(row[2].point[4] - icon.point[4] == pitch, "different icon spacing for " .. member.unit)
+        assert(member.ManaBar:GetBottom() - top == barGap, "different gap below the bars for " .. member.unit)
         local nextMember = standardParty[index + 1]
         if nextMember then
             assert(top - icon:GetHeight() - (numeric and 9 or 0) >= nextMember:GetTop())
         end
         assert(icon:GetHeight() >= 12)
-        if not numeric or not nextMember then assert(icon:GetHeight() == 18) end
+        if not numeric then assert(icon:GetHeight() == 18) end
     end
 end
+
+-- A member with a different scale still uses the same visual size and row spacing.
+local last = standardParty[4]
+local function rescale(region, scale)
+    local ratio = region:GetEffectiveScale() / scale
+    for index = 1, 4 do
+        region.rect[index] = region.rect[index] * ratio
+    end
+    region.scale = scale
+end
+rescale(last, 1)
+rescale(last.ManaBar, 1)
+last.scripts.OnSizeChanged(last)
+flush()
+local upperRow, lowerRow = icons(first, false), icons(last, false)
+assert(math.abs(upperRow[1]:GetHeight() * first.scale - lowerRow[1]:GetHeight() * last.scale) < 0.001)
+local upperPitch = (upperRow[2].point[4] - upperRow[1].point[4]) * first.scale
+local lowerPitch = (lowerRow[2].point[4] - lowerRow[1].point[4]) * last.scale
+assert(math.abs(upperPitch - lowerPitch) < 0.001)
+local upperGap = (first.ManaBar:GetBottom() - (first:GetTop() + upperRow[1].point[5])) * first.scale
+local lowerGap = (last.ManaBar:GetBottom() - (last:GetTop() + lowerRow[1].point[5])) * last.scale
+assert(math.abs(upperGap - lowerGap) < 0.001)
 standardParty[3]:Hide()
 standardParty[4]:Hide()
 
@@ -452,6 +481,7 @@ controls.numericIndicator:SetValue(false)
 knownSpells[1459], knownDispels = true, { Curse = true }
 local intellect = aura(41)
 intellect.spellID, intellect.sourceUnit = 1459, "party4"
+auras.party1.buffs = { aura(1) }
 auras.party1.debuffs = { aura(42, "Curse"), aura(43, "Poison") }
 auras.party2.buffs = { intellect }
 fire("SPELLS_CHANGED")
