@@ -9,8 +9,9 @@ local margin = 2
 local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
 local maxIconSize = 18
+local minPartyIconSize = 12
 local maxCompactIconSize = 14
-local partyBarGap = 5
+local partyBarGap, minPartyBarGap = 5, 2
 local durationFontSize = 6
 local durationHeight, buffCellWidth = 9, 21
 local compactBuffGap = 1
@@ -340,18 +341,25 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
     end
     local belowLeft = barLeft or row.frameLeft + 44
     local belowTop = (barBottom or bottom) - partyBarGap
-    local fitsBelow = Auras.IsReadable(nextTop) and (not nextTop
-        or belowTop - row.size - labelHeight >= nextTop * nextFrame:GetEffectiveScale() / scale)
+    local belowSize
+    if Auras.IsReadable(nextTop) then
+        local lowerLimit = nextTop and math.max(0, nextTop * (nextFrame:GetEffectiveScale() / scale)) or 0
+        local available = belowTop - lowerLimit - labelHeight
+        -- Tight party stacks can fit the row by reducing the gap before shrinking the icons.
+        local recoveredGap = math.min(math.max(0, row.size - available), partyBarGap - minPartyBarGap)
+        belowTop = belowTop + recoveredGap
+        belowSize = math.min(row.size, available + recoveredGap)
+    end
 
     local cellWidth = math.max(row.size, buffCellWidth)
     local screenRight = UIParent and UIParent:GetWidth() * UIParent:GetEffectiveScale() / scale
     local belowWidth = screenRight and math.min(row.width, screenRight - belowLeft) or row.width
     row.party = true
-    if fitsBelow and belowTop >= row.size + labelHeight and belowWidth >= cellWidth then
-        row.left, row.width = belowLeft, belowWidth
+    if belowSize and belowSize >= math.min(row.size, minPartyIconSize) and belowWidth >= cellWidth then
+        row.left, row.width, row.size = belowLeft, belowWidth, belowSize
         row.dy = belowTop - bottom - height
     else
-        -- The stock member gap can be narrower than a single full-size icon.
+        -- Keep a full-size row at the side if the gap below is still too small.
         row.left = row.frameRight + gap
         row.dy = -gap
         if screenRight then

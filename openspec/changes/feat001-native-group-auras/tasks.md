@@ -3,6 +3,7 @@
 - [x] 1.1 Review LootGlance and pin the Forever source inspection.
 - [x] 1.2 Implement party and compact raid frame integration.
 - [x] 1.3 Add native personal-dispel filtering and saved Settings controls.
+- [x] 1.4 Fit standard party buffs below their bars in tight stacks and verify both indicator modes in the simulated client.
 
 ## 2. Validation and distribution
 

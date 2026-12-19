@@ -11,8 +11,9 @@ The addon SHALL render readable active buff icons on visible native party member
 
 #### Scenario: Party spacing is constrained
 
-- **WHEN** there is limited vertical space below a portrait
-- **THEN** the row uses the side of the portrait and retains the compact icon size
+- **WHEN** there is limited vertical space below the status bars
+- **THEN** the row reduces its gap and icon size as needed to fit below the bars and leave room for any duration labels
+- **AND** if the row still cannot fit, it uses the side of the portrait at its usual icon size
 
 ### Requirement: Personal raid dispels
 
