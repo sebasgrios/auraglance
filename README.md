@@ -10,7 +10,7 @@
 
 | Where | What you see |
 | --- | --- |
-| **Party frames** | Buff icons below each member's bars, with stack counts and game tooltips. Enable **Remaining time** for hours, minutes or seconds below each timed buff. The circular cooldown is the default. |
+| **Party frames** | Active buffs appear below each member's bars. Outside the right edge, red icons above identify supported buffs your character can provide, and purple icons below identify debuffs your character can dispel. Enable **Remaining time** for text below timed active buffs. |
 | **Raid and raid-style party frames** | Buffs start at the lower left. Debuffs your character can dispel start at the lower right. Both use a circular cooldown and fill toward the center. |
 | **Settings → AddOns → AuraGlance** | General activation and separate **Party** and **Raid** options. The panel follows the game's language for Spanish and English, with English as the fallback. |
 
@@ -26,7 +26,7 @@ AuraGlance requires no other addons. To build the ZIP, run `python3 scripts/pack
 
 ## Availability
 
-AuraGlance targets **World of Warcraft: Forever**, interface `16001`. It displays aura data the client makes readable to addons. Raid debuff icons indicate effects eligible for dispel by the current character according to the native filter. See the [Forever compatibility notes](docs/FOREVER_FEASIBILITY.md).
+AuraGlance targets **World of Warcraft: Forever**, interface `16001`. It displays aura data the client makes readable to addons. Debuff icons indicate effects eligible for dispel by the current character according to the native filter. Missing-buff indicators check supported spells that your character knows, including Arcane Intellect. See the [Forever compatibility notes](docs/FOREVER_FEASIBILITY.md).
 
 ## Project
 

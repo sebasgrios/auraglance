@@ -3,6 +3,8 @@ local grouped, raid, combat, editing, restricted = false, false, false, false, f
 local now, ticker = 50
 local gameLocale = "esES"
 local knownDispels = { Poison = true }
+local knownSpells, invisibleUnits, secretSpells = {}, {}, {}
+local spellbookReads = 0
 local unavailable, auras, connected = {}, {}, {}
 local calls = { checks = 0, sliders = 0 }
 local secret = {}
@@ -93,6 +95,7 @@ function IsInGroup() return grouped end
 function IsInRaid() return raid end
 function UnitExists(unit) return auras[unit] ~= nil end
 function UnitIsConnected(unit) return connected[unit] ~= false end
+function UnitIsVisible(unit) return not invisibleUnits[unit] end
 
 WOW_PROJECT_ID, WOW_PROJECT_CAMELOT = 18, 18
 function GetTime() return now end
@@ -105,9 +108,39 @@ C_Timer = {
         return ticker
     end,
 }
-C_Secrets = { ShouldAurasBeSecret = function() return restricted end }
+C_Secrets = {
+    ShouldAurasBeSecret = function() return restricted end,
+    ShouldSpellAuraBeSecret = function(spellID) return secretSpells[spellID] end,
+}
+C_SpellBook = {
+    IsSpellKnown = function(spellID)
+        spellbookReads = spellbookReads + 1
+        return knownSpells[spellID] == true
+    end,
+}
+C_Spell = {
+    GetSpellTexture = function(spellID) return 10000 + spellID end,
+    GetSpellName = function(spellID)
+        if spellID == 381748 then return "Bendición del Bronce" end
+        if spellID == 432778 then return "Intelecto Arcano" end
+    end,
+}
 EditModeManagerFrame = { IsEditModeActive = function() return editing end }
 C_UnitAuras = {
+    GetUnitAuraBySpellID = function(unit, spellID)
+        reads[#reads + 1] = { unit, spellID }
+        if unavailable[unit] then error("aura access denied") end
+        for _, aura in ipairs(auras[unit].buffs or {}) do
+            if aura.spellID == spellID then return aura end
+        end
+    end,
+    GetAuraDataBySpellName = function(unit, name, filter)
+        assert(filter == "HELPFUL")
+        reads[#reads + 1] = { unit, name }
+        for _, aura in ipairs(auras[unit].buffs or {}) do
+            if aura.name == name then return aura end
+        end
+    end,
     GetAuraDataByIndex = function(unit, index, filter)
         reads[#reads + 1] = { unit, filter }
         if unavailable[unit] then
@@ -146,6 +179,7 @@ function GameTooltip:SetOwner(owner) self.owner = owner end
 function GameTooltip:Hide() self.owner = nil end
 function GameTooltip:SetUnitBuffByAuraInstanceID(unit, id, filter) self.aura = { unit, id, filter } end
 GameTooltip.SetUnitDebuffByAuraInstanceID = GameTooltip.SetUnitBuffByAuraInstanceID
+function GameTooltip:SetSpellByID(spellID) self.spellID = spellID end
 
 local function nativeAuraFrame(scale, padding)
     local native = CreateFrame("Frame")
@@ -182,7 +216,9 @@ Settings = {
     CreateCheckbox = function() calls.checks = calls.checks + 1 end,
 }
 
-PartyFrame = CreateFrame("Frame", "PartyFrame")
+UIParent = CreateFrame("Frame", "UIParent")
+UIParent.rect = { 0, 0, 900, 600 }
+PartyFrame = CreateFrame("Frame", "PartyFrame", UIParent)
 local standardParty = {}
 function PartyFrame:GetPartyMemberFrame(index) return standardParty[index] end
 function PartyFrame:Layout() end
@@ -244,12 +280,12 @@ local function fire(event, ...)
     assert(driver.events[event], event .. " was not registered")
     driver.scripts.OnEvent(driver, event, ...)
 end
-local function icons(native, harmful)
+local function icons(native, harmful, missing)
     local result = {}
     for _, root in ipairs(native.children) do
         if root.allPoints == native then
             for _, icon in ipairs(root.children) do
-                if icon:IsVisible() and icon.harmful == harmful then
+                if icon:IsVisible() and icon.harmful == harmful and (icon.spellID ~= nil) == (missing == true) then
                     result[#result + 1] = icon
                 end
             end
@@ -326,7 +362,7 @@ fire("UNIT_AURA", "party1")
 assert(#timers == 1)
 flush()
 assertAllReads("party1", true)
-assert(#reads == 5)
+assert(#reads == 6 and reads[6][2] == "HARMFUL|RAID")
 assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
 
 auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
@@ -410,6 +446,97 @@ for _, numeric in ipairs({ false, true }) do
 end
 standardParty[3]:Hide()
 standardParty[4]:Hide()
+
+-- Standard portrait frames use native icons in separate red and purple rows.
+controls.numericIndicator:SetValue(false)
+knownSpells[1459], knownDispels = true, { Curse = true }
+local intellect = aura(41)
+intellect.spellID, intellect.sourceUnit = 1459, "party4"
+auras.party1.debuffs = { aura(42, "Curse"), aura(43, "Poison") }
+auras.party2.buffs = { intellect }
+fire("SPELLS_CHANGED")
+flush()
+local missingBuff = assert(icons(first, false, true)[1])
+local partyDispel = assert(icons(first, true)[1])
+assert(#icons(first, true) == 1 and partyDispel.auraID == 42)
+assert(#icons(first, false) == 1 and #icons(second, false, true) == 0)
+assert(missingBuff.spellID == 1459 and missingBuff.texture.art == 11459)
+assert(missingBuff.border.art == partyDispel.border.art and missingBuff.border.color[1] > missingBuff.border.color[3])
+assert(partyDispel.border.color[3] > partyDispel.border.color[1])
+assert(missingBuff.point[1] == "TOPLEFT" and partyDispel.point[1] == "TOPLEFT")
+assert(missingBuff.point[4] == partyDispel.point[4] and missingBuff.point[4] > first:GetWidth())
+assert(missingBuff.point[5] > partyDispel.point[5] + partyDispel:GetHeight())
+assert(not missingBuff.clicks and not partyDispel.clicks)
+missingBuff.scripts.OnEnter(missingBuff)
+assert(GameTooltip:IsOwned(missingBuff) and GameTooltip.spellID == 1459)
+
+local dispelOffset = partyDispel.point[5]
+local knowledgeReads = spellbookReads
+auras.party1.buffs[2] = intellect
+reads = {}
+fire("UNIT_AURA", "party1")
+flush()
+assertAllReads("party1", true)
+assert(knowledgeReads == spellbookReads and not GameTooltip.owner)
+assert(#icons(first, false, true) == 0 and partyDispel.point[5] == dispelOffset)
+intellect.spellID = 432778
+fire("UNIT_AURA", "party1")
+flush()
+assert(#icons(first, false, true) == 0)
+intellect.spellID = 1459
+
+auras.party1.buffs[2] = nil
+invisibleUnits.party1 = true
+fire("UNIT_IN_RANGE_UPDATE", "party1")
+flush()
+assert(#icons(first, false, true) == 0)
+invisibleUnits.party1, secretSpells[1459] = nil, true
+fire("UNIT_PHASE", "party1")
+flush()
+assert(#icons(first, false, true) == 0)
+secretSpells[1459], unavailable.party1 = nil, true
+fire("UNIT_AURA", "party1")
+flush()
+assert(#icons(first, false, true) == 0 and #icons(first, true) == 0)
+unavailable.party1 = nil
+fire("UNIT_AURA", "party1")
+flush()
+assert(icons(first, false, true)[1] == missingBuff and icons(first, true)[1] == partyDispel)
+
+-- The native right-side icon blocks one slot. The support rows stay inside the screen.
+first.NotPresentIcon = CreateFrame("Frame", nil, first)
+first.NotPresentIcon.scale = first.scale
+first.NotPresentIcon.rect = { first:GetLeft() + missingBuff.point[4], first:GetTop() - 16, 14, 14 }
+PartyFrame:Layout()
+flush()
+assert(missingBuff.point[4] > partyDispel.point[4])
+UIParent.rect[3] = first.scale * (first:GetLeft() + first:GetWidth())
+fire("UI_SCALE_CHANGED")
+flush()
+assert(#icons(first, false, true) == 0 and #icons(first, true) == 0)
+UIParent.rect[3] = 900
+first.NotPresentIcon:Hide()
+knownSpells[1459], knownDispels = nil, { Poison = true }
+fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+flush()
+assert(#icons(first, false, true) == 0 and icons(first, true)[1].auraID == 43)
+knownSpells[364342] = true
+local bronze = aura(44)
+bronze.spellID, bronze.name = 381753, "Bendición del Bronce"
+auras.party2.buffs[2] = bronze
+fire("SPELLS_CHANGED")
+flush()
+assert(icons(first, false, true)[1].spellID == 364342 and #icons(second, false, true) == 0)
+first:Hide()
+flush()
+assert(not missingBuff.visible and not partyDispel.visible)
+first:Show()
+flush()
+assert(icons(first, false, true)[1] == missingBuff and icons(first, true)[1] == partyDispel)
+knownSpells[364342] = nil
+auras.party1.debuffs = nil
+fire("SPELLS_CHANGED")
+flush()
 
 -- Raid-style party frames use raid options, including the personal dispel filter.
 PartyFrame.children[2].visible = false

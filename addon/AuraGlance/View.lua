@@ -16,6 +16,8 @@ local durationFontSize = 6
 local durationHeight, buffCellWidth = 9, 21
 local compactBuffGap = 1
 local compactBottomGap = 3
+local missingBuffBorder = { 0.9, 0.35, 0.35, 0.85 }
+local partyDispelBorder = { 0.68, 0.4, 0.92, 0.85 }
 local timedIcons = {}
 local durationTicker
 
@@ -95,7 +97,15 @@ local function hideTooltip(icon)
 end
 
 local function showTooltip(icon)
-    if not GameTooltip or not icon.unit or not icon.auraID then
+    if not GameTooltip or not icon.unit then
+        return
+    end
+    if icon.spellID and GameTooltip.SetSpellByID then
+        GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
+        GameTooltip:SetSpellByID(icon.spellID)
+        return
+    end
+    if not icon.auraID then
         return
     end
     local show = icon.harmful and GameTooltip.SetUnitDebuffByAuraInstanceID
@@ -106,7 +116,7 @@ local function showTooltip(icon)
     end
 end
 
-local function createIcon(parent, harmful)
+local function createIcon(parent, harmful, borderColor)
     local frame = CreateFrame("Frame", nil, parent)
     frame:Hide()
     if frame.SetMouseMotionEnabled and frame.SetMouseClickEnabled then
@@ -125,11 +135,14 @@ local function createIcon(parent, harmful)
     frame.cooldown:SetHideCountdownNumbers(true)
     frame.count = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     frame.count:SetPoint("BOTTOMRIGHT", 0, 0)
-    if harmful then
+    if harmful or borderColor then
         frame.border = frame:CreateTexture(nil, "OVERLAY")
         frame.border:SetTexture("Interface\\Buttons\\UI-Debuff-Overlays")
         frame.border:SetTexCoord(0.296875, 0.5703125, 0, 0.515625)
         frame.border:SetAllPoints()
+        if borderColor then
+            frame.border:SetVertexColor(unpack(borderColor))
+        end
     end
     return frame
 end
@@ -139,14 +152,15 @@ local function hideFrom(icons, first, last)
         local icon = icons[index]
         clearDurationLabel(icon)
         icon:Hide()
-        icon.unit, icon.auraID = nil, nil
+        icon.unit, icon.auraID, icon.spellID = nil, nil, nil
     end
 end
 
 function View.Clear(state)
     hideFrom(state.buffs, 1, state.visibleBuffs)
     hideFrom(state.debuffs, 1, state.visibleDebuffs)
-    state.visibleBuffs, state.visibleDebuffs = 0, 0
+    hideFrom(state.missingBuffs, 1, state.visibleMissingBuffs)
+    state.visibleBuffs, state.visibleDebuffs, state.visibleMissingBuffs = 0, 0, 0
     stopTickerIfIdle()
 end
 
@@ -157,18 +171,20 @@ function View.Attach(state)
     state.root = root
 end
 
-local function showIcon(root, icons, index, unit, aura, size, anchor, x, y, harmful, numeric)
+local function showIcon(root, icons, index, unit, aura, anchor, x, row)
+    local size, y, harmful, numeric = row.size, row.dy, row.harmful, row.numeric
     local icon = icons[index]
     if not icon then
-        icon = createIcon(root, harmful)
+        icon = createIcon(root, harmful, row.borderColor)
         icons[index] = icon
     end
     local auraID = Auras.IsReadable(aura.auraInstanceID) and aura.auraInstanceID or nil
+    local spellID = row.borderColor == missingBuffBorder and aura.spellID or nil
     local tooltipOwned = GameTooltip and GameTooltip:IsOwned(icon)
-    if tooltipOwned and (icon.unit ~= unit or icon.auraID ~= auraID) then
+    if tooltipOwned and (icon.unit ~= unit or icon.auraID ~= auraID or icon.spellID ~= spellID) then
         hideTooltip(icon)
     end
-    icon.unit, icon.auraID = unit, auraID
+    icon.unit, icon.auraID, icon.spellID = unit, auraID, spellID
     icon.texture:SetTexture(aura.icon)
     local stacks = Auras.IsReadable(aura.applications) and aura.applications or 0
     icon.count:SetText(stacks > 1 and (stacks >= 100 and (BUFF_STACKS_OVERFLOW or "*") or stacks) or "")
@@ -191,7 +207,7 @@ local function showIcon(root, icons, index, unit, aura, size, anchor, x, y, harm
         icon.cooldown:Clear()
         icon.cooldown:Hide()
     end
-    if icon.border then
+    if icon.border and not row.borderColor then
         local dispel = Auras.IsReadable(aura.dispelName) and aura.dispelName or nil
         local color = dispel and DebuffTypeColor and DebuffTypeColor[dispel]
         if AuraUtil and AuraUtil.SetAuraBorderColor then
@@ -212,6 +228,16 @@ local function showIcon(root, icons, index, unit, aura, size, anchor, x, y, harm
     if tooltipOwned and GameTooltip:IsOwned(icon) then
         showTooltip(icon)
     end
+end
+
+local function addBounds(state, left, bottom, right, top)
+    state.blockerCount = state.blockerCount + 1
+    local bounds = state.blockers[state.blockerCount]
+    if not bounds then
+        bounds = {}
+        state.blockers[state.blockerCount] = bounds
+    end
+    bounds.left, bounds.bottom, bounds.right, bounds.top = left, bottom, right, top
 end
 
 -- Cache occupied native regions once per render, even when both rows are visible.
@@ -242,14 +268,7 @@ local function addBlocker(state, region, scale, text)
         right = left + textWidth
     end
     local ratio = (region:GetEffectiveScale() or scale) / scale
-    state.blockerCount = state.blockerCount + 1
-    local bounds = state.blockers[state.blockerCount]
-    if not bounds then
-        bounds = {}
-        state.blockers[state.blockerCount] = bounds
-    end
-    bounds.left, bounds.right = left * ratio, right * ratio
-    bounds.bottom, bounds.top = bottom * ratio, (bottom + height) * ratio
+    addBounds(state, left * ratio, bottom * ratio, right * ratio, (bottom + height) * ratio)
 end
 
 local function isBlocked(state, left, bottom, right, top)
@@ -288,34 +307,45 @@ local function placeRow(state, unit, row)
     end
     local size = row.size
     local labelHeight = row.numeric and durationHeight or 0
-    local cellWidth = row.harmful and size or math.max(size, buffCellWidth)
-    if not row.party and not row.harmful then
-        cellWidth = size + compactBuffGap
+    local cellWidth = size
+    if not row.harmful and not row.borderColor then
+        cellWidth = row.party and math.max(size, buffCellWidth) or size + compactBuffGap
     end
     local side = (cellWidth - size) / 2
     local step = cellWidth + row.spacing
     local count = 0
+    local rightAligned = row.harmful and not row.party
 
     for column = 0, math.floor((row.width - cellWidth) / step) do
-        local x = not row.harmful and row.left + column * step
+        local x = not rightAligned and row.left + column * step
             or row.left + row.width - size - side - column * step
         local right = x + size
         if not isBlocked(state, x, row.bottom, right, row.bottom + size)
             and (not row.numeric or not isBlocked(state, x - side, row.bottom - labelHeight, right + side, row.bottom)) then
             count = count + 1
-            state.slots[count] = not row.harmful and x - row.frameLeft or right - row.frameRight
+            state.slots[count] = not rightAligned and x - row.frameLeft or right - row.frameRight
         end
     end
 
     local harmful = row.harmful
-    local filter = harmful and Auras.PersonalDispels or Auras.Helpful
-    count = Auras.Collect(unit, filter, count, scratchAuras)
-    local icons = harmful and state.debuffs or state.buffs
+    local icons
+    if row.borderColor == missingBuffBorder then
+        count = Auras.CollectMissingPartyBuffs(unit, count, scratchAuras)
+        icons = state.missingBuffs
+    else
+        local filter = harmful and Auras.PersonalDispels or Auras.Helpful
+        count = Auras.Collect(unit, filter, count, scratchAuras)
+        icons = harmful and state.debuffs or state.buffs
+    end
     local anchor = row.party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "BOTTOMLEFT"
     for index = 1, count do
-        showIcon(state.root, icons, index, unit, scratchAuras[index], size, anchor, state.slots[index], row.dy,
-            harmful, row.numeric)
+        showIcon(state.root, icons, index, unit, scratchAuras[index], anchor, state.slots[index], row)
         scratchAuras[index] = nil
+    end
+    if count > 0 and row.party and not row.borderColor then
+        local labelSide = row.numeric and side or 0
+        addBounds(state, row.frameLeft + state.slots[1] - labelSide, row.bottom - labelHeight,
+            row.frameLeft + state.slots[count] + size + labelSide, row.bottom + size)
     end
     return count
 end
@@ -376,6 +406,36 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
     return placeRow(state, unit, row)
 end
 
+local function placePartySupportRows(state, unit, row, options, bottom, width, height, scale, size)
+    if not UIParent or size <= 0 or height < size + 2 * margin then
+        return 0, 0
+    end
+    addBlocker(state, state.native.NotPresentIcon, scale)
+    local screenScale = UIParent:GetEffectiveScale() / scale
+    local screenTop = UIParent:GetHeight() * screenScale
+    row.left = math.max(0, row.frameRight + margin)
+    row.width = math.min(width, UIParent:GetWidth() * screenScale - row.left)
+    row.party, row.numeric, row.size, row.spacing = true, false, size, maxIconGap
+
+    local dispelCount, missingCount = 0, 0
+    local lowerBottom = bottom + margin
+    if lowerBottom >= 0 and lowerBottom + size <= screenTop then
+        row.harmful, row.borderColor = true, partyDispelBorder
+        row.bottom, row.dy = lowerBottom, margin + size - height
+        dispelCount = placeRow(state, unit, row)
+    end
+
+    local upperBottom = bottom + height - margin - size
+    local minUpperBottom = dispelCount > 0 and lowerBottom + size + margin or 0
+    if options.partyBuffs and Auras.HasKnownPartyBuffs()
+        and upperBottom >= minUpperBottom and upperBottom + size <= screenTop then
+        row.harmful, row.borderColor = false, missingBuffBorder
+        row.bottom, row.dy = upperBottom, -margin
+        missingCount = placeRow(state, unit, row)
+    end
+    return missingCount, dispelCount
+end
+
 function View.Render(state, unit, options)
     local frame = state.native
     local left, bottom, width, height = frame:GetRect()
@@ -387,23 +447,26 @@ function View.Render(state, unit, options)
 
     local scale = frame:GetEffectiveScale()
     local numeric = state.kind == "party" and options.numericIndicator and C_Timer.NewTicker and GetTime
-    local buffCount, debuffCount = 0, 0
+    local buffCount, debuffCount, missingCount = 0, 0, 0
     state.blockerCount, state.blockedGeometry = 0, false
     local row = state.row or {}
     state.row = row
     row.numeric, row.harmful, row.party = numeric, false, false
+    row.borderColor = nil
     row.frameLeft, row.frameRight = left, left + width
     row.left, row.width = left, width
     local buffSize = nativeAuraMetrics(BuffFrame, scale)
     if state.kind == "party" then
+        local pet = frame.PetFrame
+        addBlocker(state, frame.AuraFrameContainer, scale)
+        addBlocker(state, pet, scale)
+        addBlocker(state, pet and pet.AuraFrameContainer, scale)
         if options.partyBuffs then
-            local pet = frame.PetFrame
-            addBlocker(state, frame.AuraFrameContainer, scale)
-            addBlocker(state, pet, scale)
-            addBlocker(state, pet and pet.AuraFrameContainer, scale)
             row.size, row.spacing = buffSize, 0
             buffCount = placePartyRow(state, unit, row, bottom, height, scale)
         end
+        missingCount, debuffCount = placePartySupportRows(state, unit, row, options, bottom, width, height, scale,
+            math.min(buffSize, maxCompactIconSize))
     else
         addBlocker(state, frame.name, scale, true)
         addBlocker(state, frame.roleIcon, scale)
@@ -437,6 +500,7 @@ function View.Render(state, unit, options)
     end
     hideFrom(state.buffs, buffCount + 1, state.visibleBuffs)
     hideFrom(state.debuffs, debuffCount + 1, state.visibleDebuffs)
-    state.visibleBuffs, state.visibleDebuffs = buffCount, debuffCount
+    hideFrom(state.missingBuffs, missingCount + 1, state.visibleMissingBuffs)
+    state.visibleBuffs, state.visibleDebuffs, state.visibleMissingBuffs = buffCount, debuffCount, missingCount
     stopTickerIfIdle()
 end

@@ -13,6 +13,8 @@ unzip -t dist/AuraGlance-v1.0.0.zip
 
 The check runs OpenSpec in strict mode, three Python packaging tests, Lua 5.1 syntax checks and the simulated client fixture. The fixture checks settings and defaults, a solo player, standard and compact parties, grouped and ungrouped raid frame bindings, a simulated 40-member raid, filtered dispels, talent/spellbook changes, resizing, stack and duration updates, tooltip ownership, pooling, combat deferral, inaccessible aura data and roster/conversion cleanup. It verifies that repeated aura events for one member are coalesced and do not read other units.
 
+The portrait support fixture checks matched red and purple borders, placement, native spell tooltips, equivalent auras from another caster, omitted alerts for invisible or unreadable members, personal dispel capability changes and reuse after the indicators are restored. It checks that an aura event does not rescan the spellbook or another member.
+
 ## Actual Forever client
 
 All scenarios below await real-client validation. Record the ZIP or commit, locale, UI scale, addons active, and the result of `/dump GetBuildInfo()` and `/dump WOW_PROJECT_ID`. Run with Lua error reporting enabled (`/console scriptErrors 1`). Record only anonymized unit tokens and relevant output.
@@ -23,6 +25,7 @@ All scenarios below await real-client validation. Record the ZIP or commit, loca
 | 10, 20 and full raids, subgroup layouts, role sorting | Correct members and frame reuse. No pet or duplicate flagged-unit overlays. Compare all native aura layouts for corner conflicts. |
 | Joins, leaves, disconnect, death, out of range, party-to-raid and back | No stale icons or tooltips. Native availability and range presentation remains in effect. |
 | Buff application, stacked refresh, expiration and removal | Native icon, stack, timer and tooltip follow the current instance. |
+| Missing party buffs and personal dispels in standard portrait frames | On a mage, verify the red Arcane Intellect icon disappears when the member receives the buff from either mage. Apply an eligible Curse and an ineligible effect. Check that the purple row shows the Curse below the red row, outside the frame, and stays anchored when the red row clears. Exercise the other party-buff spells, visibility and phase changes, and portrait frames near the right screen edge or near the lateral active-buff row. |
 | Magic, Curse, Disease and Poison with capable and incapable characters | Compare the same native debuffs across classes, builds and a character without dispels. Change spec, talents and learned spells. Check that the addon excludes effects the current player cannot dispel. |
 | Combat, combat-time roster changes and restricted aura data | Addon defers new anchors as needed, clears unavailable aura data and recovers after combat. Exercise native clicks, unit menus and applicable click-casting. Check Lua errors and addon-attributed taint. |
 | Remaining time and duration mode | Toggle the option under Party and verify matching buff spacing in both modes. Verify raid icons stay inside the frame and retain their circular cooldown. Check centered h/m/s labels, no duplicate countdown text, and fit in narrow party gaps and compact frames. Switch back to the circular cooldown and reload to check persistence. |

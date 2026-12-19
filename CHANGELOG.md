@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Keep party buffs below their member's status bars in tight stacks when the row fits with a smaller gap or smaller icons.
+- Show missing learned party buffs in red and personally dispellable debuffs in purple outside the right edge of portrait party frames.
 
 ## 1.0.0
 
