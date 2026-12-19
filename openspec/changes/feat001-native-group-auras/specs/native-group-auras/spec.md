@@ -12,8 +12,9 @@ The addon SHALL render readable active buff icons on visible native party member
 #### Scenario: Party spacing is constrained
 
 - **WHEN** there is limited vertical space below the status bars
-- **THEN** the visible party members share one icon size, horizontal spacing and gap below the bars, adjusted to fit below the bars and leave room for any duration labels
-- **AND** a row that still cannot fit below the bars uses the side of the portrait at the shared icon size and spacing
+- **THEN** all visible members use the last visible member's full-size icons, horizontal spacing and gap below the bars
+- **AND** numeric duration labels move inside the icons across the party if the icons fit below the bars but the labels would overlap the next frame
+- **AND** a row whose icons cannot fit below the bars uses the side of the portrait at the shared icon size and spacing
 
 ### Requirement: Personal raid dispels
 
@@ -41,7 +42,7 @@ The addon SHALL support its activation, visibility and indicator settings throug
 #### Scenario: Choose the duration indicator
 
 - **WHEN** the user checks Remaining time in the Party settings
-- **THEN** readable remaining durations appear centered below party icons in hours, minutes or seconds
+- **THEN** readable remaining durations appear centered below party icons or inside them in tight layouts, in hours, minutes or seconds
 - **AND** clearing the checkbox switches timed icons to the circular cooldown and preserves buff spacing
 - **AND** raid icons remain inside the member frame and use circular cooldowns
 

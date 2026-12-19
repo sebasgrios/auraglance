@@ -4,7 +4,7 @@
 
 ## 1.1.0 candidate
 
-- Keep party buffs below their member's status bars where they fit, using matching icon sizes and spacing across the group.
+- Use the last portrait member's full-size icons and spacing for active party buffs. Show numeric timers inside the icons if the text would overlap the next frame.
 - Show missing learned party buffs in red and personally dispellable debuffs in purple outside the right edge of portrait party frames.
 
 ## 1.0.0

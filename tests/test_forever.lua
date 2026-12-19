@@ -406,7 +406,7 @@ first.scale, second.scale = 0.8, 0.8
 first.ManaBar.scale, first.HealthBarContainer.scale = 0.8, 0.8
 fire("UI_SCALE_CHANGED")
 flush()
-assert(firstIcon.point[4] == 46 and firstIcon.point[5] == -48 and firstIcon:GetHeight() == 15)
+assert(firstIcon.point[4] == first:GetWidth() + PartyFrame.spacing and firstIcon:GetHeight() == 18)
 assert(#icons(second, false) == 1)
 PartyFrame.spacing = 26
 second.rect[2] = first:GetBottom() - PartyFrame.spacing - second:GetHeight()
@@ -435,6 +435,7 @@ for _, numeric in ipairs({ false, true }) do
     local iconSize = firstRow[1]:GetHeight()
     local pitch = firstRow[2].point[4] - firstRow[1].point[4]
     local barGap = first.ManaBar:GetBottom() - (first:GetTop() + firstRow[1].point[5])
+    assert(iconSize == 18 and barGap == 5 and pitch == 21, "the party must use the final member's full-size row")
     for index, member in ipairs(standardParty) do
         local row = icons(member, false)
         local icon = assert(row[1], "missing buff for " .. member.unit)
@@ -445,10 +446,11 @@ for _, numeric in ipairs({ false, true }) do
         assert(member.ManaBar:GetBottom() - top == barGap, "different gap below the bars for " .. member.unit)
         local nextMember = standardParty[index + 1]
         if nextMember then
-            assert(top - icon:GetHeight() - (numeric and 9 or 0) >= nextMember:GetTop())
+            assert(top - icon:GetHeight() >= nextMember:GetTop())
         end
-        assert(icon:GetHeight() >= 12)
-        if not numeric then assert(icon:GetHeight() == 18) end
+        if numeric then
+            assert(icon.durationLabel:IsVisible() and icon.durationLabel.point[3] == "TOP")
+        end
     end
 end
 
@@ -461,11 +463,12 @@ local function rescale(region, scale)
     end
     region.scale = scale
 end
-rescale(last, 1)
-rescale(last.ManaBar, 1)
+rescale(last, 0.7)
+rescale(last.ManaBar, 0.7)
 last.scripts.OnSizeChanged(last)
 flush()
 local upperRow, lowerRow = icons(first, false), icons(last, false)
+assert(lowerRow[1]:GetHeight() == 18)
 assert(math.abs(upperRow[1]:GetHeight() * first.scale - lowerRow[1]:GetHeight() * last.scale) < 0.001)
 local upperPitch = (upperRow[2].point[4] - upperRow[1].point[4]) * first.scale
 local lowerPitch = (lowerRow[2].point[4] - lowerRow[1].point[4]) * last.scale
@@ -473,8 +476,14 @@ assert(math.abs(upperPitch - lowerPitch) < 0.001)
 local upperGap = (first.ManaBar:GetBottom() - (first:GetTop() + upperRow[1].point[5])) * first.scale
 local lowerGap = (last.ManaBar:GetBottom() - (last:GetTop() + lowerRow[1].point[5])) * last.scale
 assert(math.abs(upperGap - lowerGap) < 0.001)
+first:Hide()
+second:Hide()
 standardParty[3]:Hide()
-standardParty[4]:Hide()
+flush()
+assert(icons(last, false)[1] == lowerRow[1] and lowerRow[1].durationLabel.point[3] == "BOTTOM")
+first:Show()
+second:Show()
+last:Hide()
 
 -- Standard portrait frames use native icons in separate red and purple rows.
 controls.numericIndicator:SetValue(false)

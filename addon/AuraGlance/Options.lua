@@ -41,8 +41,8 @@ function addon.RegisterOptions(database, refresh)
         setting:SetValueChangedCallback(refresh)
         local tooltip
         if key == "numericIndicator" then
-            tooltip = spanish and "Marcado: muestra el tiempo restante en horas, minutos o segundos debajo de los iconos de grupo. Desmarcado: muestra un reloj circular dentro del icono."
-                or "Checked: shows the remaining time in hours, minutes or seconds below party aura icons. Unchecked: shows a circular cooldown inside the icon."
+            tooltip = spanish and "Muestra el tiempo restante debajo de los iconos de grupo o dentro si falta espacio. Desmarca la opción para usar un reloj circular."
+                or "Show remaining time below party aura icons or inside them in tight layouts. Clear the option to use a circular cooldown."
         end
         Settings.CreateCheckbox(panel, setting, tooltip)
     end

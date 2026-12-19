@@ -10,11 +10,11 @@
 
 | Where | What you see |
 | --- | --- |
-| **Party frames** | Active buffs appear below each member's bars. Outside the right edge, red icons above identify supported buffs your character can provide, and purple icons below identify debuffs your character can dispel. Enable **Remaining time** for text below timed active buffs. |
+| **Party frames** | Active buffs appear below each member's bars. Outside the right edge, red icons above identify supported buffs your character can provide, and purple icons below identify debuffs your character can dispel. Enable **Remaining time** for text below timed buffs or inside their icons in tight layouts. |
 | **Raid and raid-style party frames** | Buffs start at the lower left. Debuffs your character can dispel start at the lower right. Both use a circular cooldown and fill toward the center. |
 | **Settings → AddOns → AuraGlance** | General activation and separate **Party** and **Raid** options. The panel follows the game's language for Spanish and English, with English as the fallback. |
 
-Active buff rows in portrait party frames share the same icon size and spacing. In tight layouts, the rows shrink together. A row moves beside its frame if it still cannot fit below the bars. In compact frames, dispellable debuffs get the available space first.
+Active buff rows in portrait party frames use the final member's full-size icons and spacing. A row moves beside its frame if the icons cannot fit below the bars. In compact frames, dispellable debuffs get the available space first.
 
 ## Install
 
