@@ -317,10 +317,10 @@ auras.party2 = { buffs = { aura(9) } }
 fire("GROUP_ROSTER_UPDATE")
 flush()
 local firstIcons = icons(first, false)
-assert(#firstIcons == 6 and #icons(second, false) == 1)
+assert(#firstIcons == 7 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
 assert(firstIcon:GetWidth() == 16 and firstIcon:GetHeight() == 16)
-assert(firstIcons[2].point[4] - firstIcon.point[4] == 19)
+assert(firstIcons[2].point[4] - firstIcon.point[4] == 17)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
 assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
@@ -334,7 +334,7 @@ auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
-assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 19)
+assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 17)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
 assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 6 and label.textColor[2] == 0.82)
@@ -355,7 +355,7 @@ now = 50
 controls.numericIndicator:SetValue(false)
 flush()
 assert(not ticker and not label:IsVisible() and firstIcon.cooldown:IsVisible())
-assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 19)
+assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 17)
 firstIcon.scripts.OnEnter(firstIcon)
 assert(GameTooltip.aura[1] == "party1" and GameTooltip.aura[2] == 1)
 
@@ -366,7 +366,7 @@ fire("UNIT_AURA", "party1")
 assert(#timers == 1)
 flush()
 assertAllReads("party1", true)
-assert(#reads == 7 and reads[7][2] == "HARMFUL|RAID")
+assert(#reads == 8 and reads[8][2] == "HARMFUL|RAID")
 assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
 
 auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
@@ -399,8 +399,8 @@ auras.party1.buffs = buffList(8)
 controls.numericIndicator:SetValue(true)
 flush()
 local belowIcons = icons(first, false)
-assert(#belowIcons == 6 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
-assert(belowIcons[6].point[4] == 141 and belowIcons[6].point[4] > first:GetWidth())
+assert(#belowIcons == 7 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
+assert(belowIcons[7].point[4] == 148 and belowIcons[7].point[4] > first:GetWidth())
 controls.numericIndicator:SetValue(false)
 auras.party1.buffs = { aura(8) }
 flush()
@@ -429,6 +429,8 @@ for index, member in ipairs(standardParty) do
     member.rect = { 20, 300 - (index - 1) * 63, 120, 53 }
     member.ManaBar = member.ManaBar or CreateFrame("StatusBar", nil, member)
     member.ManaBar.rect, member.ManaBar.scale = { 64, member:GetTop() - 38, 74, 7 }, member.scale
+    member.Texture = CreateFrame("Texture", nil, member)
+    member.Texture.rect, member.Texture.scale = { 20, member:GetBottom(), 120, 51 }, member.scale
     auras[member.unit] = { buffs = { aura(index), aura(index + 10) } }
 end
 for _, numeric in ipairs({ false, true }) do
@@ -439,7 +441,7 @@ for _, numeric in ipairs({ false, true }) do
     local iconSize = firstRow[1]:GetHeight()
     local pitch = firstRow[2].point[4] - firstRow[1].point[4]
     local barGap = first.ManaBar:GetBottom() - (first:GetTop() + firstRow[1].point[5])
-    assert(iconSize == 16 and barGap == (numeric and 1 or 5) and pitch == 19, "consistent party buff dimensions")
+    assert(iconSize == 16 and barGap == 5 and pitch - iconSize == 1, "consistent party buff dimensions")
     for index, member in ipairs(standardParty) do
         local row = icons(member, false)
         local icon = assert(row[1], "missing buff for " .. member.unit)
@@ -450,13 +452,27 @@ for _, numeric in ipairs({ false, true }) do
         assert(member.ManaBar:GetBottom() - top == barGap, "different gap below the bars for " .. member.unit)
         local nextMember = standardParty[index + 1]
         if nextMember then
-            assert(top - icon:GetHeight() - (numeric and 8 or 0) >= nextMember:GetTop())
+            assert(top - icon:GetHeight() >= nextMember:GetTop())
+            if numeric then assert(top - icon:GetHeight() - 6 >= nextMember.Texture:GetTop()) end
         end
         if numeric then
             assert(icon.durationLabel:IsVisible() and icon.durationLabel.point[3] == "BOTTOM")
         end
     end
 end
+
+-- Combat art can take up part of the padding that would otherwise fit the timer text.
+second.Flash = CreateFrame("Texture", nil, second)
+second.Flash.rect, second.Flash.scale = { 20, second:GetBottom(), 120, 52 }, second.scale
+reads = {}
+fire("UNIT_AURA", "party1")
+flush()
+assertAllReads("party1", true)
+local firstTop = first:GetTop() + firstIcon.point[5]
+assert(first.ManaBar:GetBottom() - firstTop == 4)
+assert(firstTop - firstIcon:GetHeight() - 6 == second.Flash:GetTop())
+assert(firstIcon.durationLabel.point[3] == "BOTTOM")
+second.Flash:Hide()
 
 -- A member with a different scale still uses the same visual size and row spacing.
 local last = standardParty[4]
@@ -469,6 +485,7 @@ local function rescale(region, scale)
 end
 rescale(last, 0.7)
 rescale(last.ManaBar, 0.7)
+rescale(last.Texture, 0.7)
 last.scripts.OnSizeChanged(last)
 flush()
 local upperRow, lowerRow = icons(first, false), icons(last, false)

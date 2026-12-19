@@ -13,7 +13,7 @@ local partyIconSize = 16
 local maxCompactIconSize = 14
 local partyBarGap, minPartyBarGap = 5, 1
 local durationFontSize = 6
-local durationHeight, buffCellWidth = 8, 19
+local buffCellWidth = partyIconSize + 1
 local layoutTolerance = 0.001
 local compactBuffGap = 1
 local compactBottomGap = 3
@@ -338,7 +338,7 @@ local function placeRow(state, unit, row)
         return 0
     end
     local size = row.size
-    local labelHeight = row.numeric and durationHeight or 0
+    local labelHeight = row.numeric and durationFontSize or 0
     local cellWidth = size
     if not row.harmful and not row.borderColor then
         cellWidth = row.party and row.cellWidth or size + compactBuffGap
@@ -412,14 +412,45 @@ local function partyBarEdges(frame, bottom, scale)
     return nil, bottom
 end
 
-local function partyLowerLimit(nextFrame, scale)
-    if not nextFrame or not nextFrame:IsVisible() then
-        return 0
-    end
-    local top = nextFrame:GetTop()
+local function scaledTop(region, scale)
+    local top = region:GetTop()
     if Auras.IsReadable(top) and top then
-        return math.max(0, top * (nextFrame:GetEffectiveScale() / scale))
+        return top * (region:GetEffectiveScale() / scale)
     end
+end
+
+local function partyLowerLimit(nextFrame, scale, labelHeight)
+    if not nextFrame or not nextFrame:IsVisible() then
+        return labelHeight
+    end
+    local top = scaledTop(nextFrame, scale)
+    if not top then
+        return nil
+    end
+    local limit = math.max(0, top)
+    if labelHeight == 0 then
+        return limit
+    end
+
+    -- Text can use the blank space above the artwork while the icons stay outside the frame.
+    local art = nextFrame.Texture
+    local overlay = nextFrame.PartyMemberOverlay
+    if not art or not art:IsVisible()
+        or overlay and ((overlay.LeaderIcon and overlay.LeaderIcon:IsVisible())
+            or (overlay.GuideIcon and overlay.GuideIcon:IsVisible())
+            or (overlay.Disconnect and overlay.Disconnect:IsVisible())) then
+        return limit + labelHeight
+    end
+    local artTop = scaledTop(art, scale) or top
+    local flash = nextFrame.Flash
+    if flash and flash:IsVisible() then
+        artTop = math.max(artTop, scaledTop(flash, scale) or top)
+    end
+    local status = overlay and overlay.Status
+    if status and status:IsVisible() then
+        artTop = math.max(artTop, scaledTop(status, scale) or top)
+    end
+    return math.max(limit, labelHeight, artTop + labelHeight)
 end
 
 local function usesNumericPartyTimer(options)
@@ -440,10 +471,10 @@ function View.UpdatePartyStyle(visibleMembers, options)
             local frame = state.native
             local frameScale = frame:GetEffectiveScale()
             local bottom = frame:GetBottom()
-            local lowerLimit = partyLowerLimit(state.nextFrame, frameScale)
+            local lowerLimit = partyLowerLimit(state.nextFrame, frameScale, durationFontSize)
             if Auras.IsReadable(bottom) and bottom and lowerLimit then
                 local _, barBottom = partyBarEdges(frame, bottom, frameScale)
-                local room = (barBottom - lowerLimit - durationHeight) * (frameScale / scale) - partyIconSize
+                local room = (barBottom - lowerLimit) * (frameScale / scale) - partyIconSize
                 if room >= minPartyBarGap - layoutTolerance then
                     gap = math.min(gap, math.max(minPartyBarGap, room))
                 end
@@ -459,18 +490,22 @@ local function placePartyRow(state, unit, row, bottom, height, scale)
     local gap = parent and parent.spacing or 10
     local ratio = partyStyle.scale and partyStyle.scale / scale or 1
     row.size, row.cellWidth, row.spacing = partyIconSize * ratio, buffCellWidth * ratio, 0
-    local labelHeight = row.numeric and durationHeight or 0
+    local labelHeight = row.numeric and durationFontSize or 0
     local barLeft, barBottom = partyBarEdges(frame, bottom, scale)
     local belowLeft = barLeft or row.frameLeft + 44
     local belowTop = barBottom - partyStyle.gap * ratio
-    local lowerLimit = partyLowerLimit(state.nextFrame, scale)
+    local lowerLimit = partyLowerLimit(state.nextFrame, scale, labelHeight)
+    if lowerLimit and row.numeric then
+        -- Native artwork can change between layout passes, for example when a member enters combat.
+        belowTop = math.min(barBottom - minPartyBarGap * ratio, math.max(belowTop, lowerLimit + row.size))
+    end
 
     local cellWidth = row.cellWidth
     local screenRight = UIParent and UIParent:GetWidth() * UIParent:GetEffectiveScale() / scale
     local belowWidth = screenRight and math.min(row.width, screenRight - belowLeft) or row.width
     row.party = true
     -- Allow for rounding when converting the shared metrics between frame scales.
-    if lowerLimit and belowTop - row.size - labelHeight >= lowerLimit - layoutTolerance and belowWidth >= cellWidth then
+    if lowerLimit and belowTop - row.size >= lowerLimit - layoutTolerance and belowWidth >= cellWidth then
         row.left, row.width = belowLeft, belowWidth
         row.dy = belowTop - bottom - height
     else
