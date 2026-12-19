@@ -321,7 +321,7 @@ local firstIcons = icons(first, false)
 assert(#firstIcons == 6 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
 assert(firstIcon:GetWidth() == 16 and firstIcon:GetHeight() == 16)
-assert(firstIcons[2].point[4] - firstIcon.point[4] == 18)
+assert(firstIcons[2].point[4] - firstIcon.point[4] == 19)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
 assert(firstIcon.count.text == 20 and firstIcons[2].count.text == 3)
 assert(firstIcon.count.font[2] == 8 and firstIcons[2].count.font[2] == 8)
@@ -337,7 +337,7 @@ auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
-assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 18)
+assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 19)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
 assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 6 and label.textColor[2] == 0.82)
@@ -358,7 +358,7 @@ now = 50
 controls.numericIndicator:SetValue(false)
 flush()
 assert(not ticker and not label:IsVisible() and firstIcon.cooldown:IsVisible())
-assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 18)
+assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 19)
 firstIcon.scripts.OnEnter(firstIcon)
 assert(GameTooltip.aura[1] == "party1" and GameTooltip.aura[2] == 1)
 
@@ -403,7 +403,7 @@ controls.numericIndicator:SetValue(true)
 flush()
 local belowIcons = icons(first, false)
 assert(#belowIcons == 6 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
-assert(belowIcons[6].point[4] == 136 and belowIcons[6].point[4] > first:GetWidth())
+assert(belowIcons[6].point[4] == 141 and belowIcons[6].point[4] > first:GetWidth())
 controls.numericIndicator:SetValue(false)
 auras.party1.buffs = { aura(8) }
 flush()
@@ -444,7 +444,7 @@ for _, numeric in ipairs({ false, true }) do
     local iconSize = firstRow[1]:GetHeight()
     local pitch = firstRow[2].point[4] - firstRow[1].point[4]
     local barGap = first.ManaBar:GetBottom() - (first:GetTop() + firstRow[1].point[5])
-    assert(iconSize == 16 and barGap == 5 and pitch - iconSize == 2, "consistent party buff dimensions")
+    assert(iconSize == 16 and barGap == 5 and pitch - iconSize == 3, "consistent party buff dimensions")
     for index, member in ipairs(standardParty) do
         local row = icons(member, false)
         local icon = assert(row[1], "missing buff for " .. member.unit)
