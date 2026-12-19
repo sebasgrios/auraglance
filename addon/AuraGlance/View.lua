@@ -20,8 +20,8 @@ local compactBottomGap = 3
 local missingBuffBorder = { 0.9, 0.35, 0.35, 0.85 }
 local partyDispelBorder = { 0.68, 0.4, 0.92, 0.85 }
 local partyStyle = { gap = partyBarGap }
-local timedIcons = {}
-local durationTicker
+local timedIcons, rangeIcons = {}, {}
+local iconTicker
 
 local function updateDuration(icon, now)
     local seconds = (icon.expiration - now) / icon.durationRate
@@ -51,19 +51,57 @@ local function updateDuration(icon, now)
     end
 end
 
-local function stopTickerIfIdle()
-    if durationTicker and not next(timedIcons) then
-        durationTicker:Cancel()
-        durationTicker = nil
+local function stopRangePulse(icon)
+    if icon.rangePulse and icon.rangePulse:IsPlaying() then
+        icon.rangePulse:Stop()
     end
 end
 
-local function tickDurations()
-    local now = GetTime()
-    for icon in pairs(timedIcons) do
-        updateDuration(icon, now)
+local function updateSpellRange(icon)
+    local ok, inRange = pcall(C_Spell.IsSpellInRange, icon.spellID, icon.unit)
+    if not ok or not Auras.IsReadable(inRange) or inRange ~= true then
+        stopRangePulse(icon)
+        return
+    end
+
+    if not icon.rangePulse then
+        local pulse = icon:CreateAnimationGroup()
+        pulse:SetLooping("BOUNCE")
+        local fade = pulse:CreateAnimation("Alpha")
+        fade:SetFromAlpha(1)
+        fade:SetToAlpha(0.45)
+        fade:SetDuration(0.6)
+        icon.rangePulse = pulse
+    end
+    if not icon.rangePulse:IsPlaying() then
+        icon.rangePulse:Play()
+    end
+end
+
+local function stopTickerIfIdle()
+    if iconTicker and not next(timedIcons) and not next(rangeIcons) then
+        iconTicker:Cancel()
+        iconTicker = nil
+    end
+end
+
+local function tickIcons()
+    if next(timedIcons) then
+        local now = GetTime()
+        for icon in pairs(timedIcons) do
+            updateDuration(icon, now)
+        end
+    end
+    for icon in pairs(rangeIcons) do
+        updateSpellRange(icon)
     end
     stopTickerIfIdle()
+end
+
+local function startTickerIfNeeded()
+    if not iconTicker and (next(timedIcons) or next(rangeIcons)) then
+        iconTicker = C_Timer.NewTicker(0.25, tickIcons)
+    end
 end
 
 local function clearDurationLabel(icon)
@@ -87,9 +125,7 @@ local function showDurationLabel(icon, expiration, rate)
     icon.durationLabel:Show()
     timedIcons[icon] = true
     updateDuration(icon, GetTime())
-    if not durationTicker and next(timedIcons) then
-        durationTicker = C_Timer.NewTicker(0.25, tickDurations)
-    end
+    startTickerIfNeeded()
 end
 
 local function hideTooltip(icon)
@@ -155,6 +191,10 @@ local function hideFrom(icons, first, last)
     for index = first, last do
         local icon = icons[index]
         clearDurationLabel(icon)
+        if rangeIcons[icon] then
+            rangeIcons[icon] = nil
+            stopRangePulse(icon)
+        end
         icon:Hide()
         icon.unit, icon.auraID, icon.spellID = nil, nil, nil
     end
@@ -248,6 +288,11 @@ local function showIcon(root, icons, index, unit, aura, anchor, x, row)
     end
     positionIcon(icon, root, anchor, x, row)
     icon:Show()
+    if spellID and C_Spell and C_Spell.IsSpellInRange and C_Timer.NewTicker and icon.CreateAnimationGroup then
+        rangeIcons[icon] = true
+        updateSpellRange(icon)
+        startTickerIfNeeded()
+    end
     if tooltipOwned and GameTooltip:IsOwned(icon) then
         showTooltip(icon)
     end

@@ -4,6 +4,7 @@ local now, ticker = 50
 local gameLocale = "esES"
 local knownDispels = { Poison = true }
 local knownSpells, invisibleUnits, secretSpells = {}, {}, {}
+local spellRange = {}
 local spellbookReads = 0
 local unavailable, auras, connected = {}, {}, {}
 local memberGuids = {}
@@ -79,6 +80,18 @@ function CreateFrame(kind, name, parent, template)
 end
 function frame:CreateTexture() return CreateFrame("Texture", nil, self) end
 function frame:CreateFontString(name, _, template) return CreateFrame("FontString", name, self, template) end
+function frame:CreateAnimationGroup()
+    local group = { playing = false }
+    function group:SetLooping(mode) self.looping = mode end
+    function group:IsPlaying() return self.playing end
+    function group:Play() self.playing = true end
+    function group:Stop() self.playing = false end
+    function group:CreateAnimation(kind)
+        assert(kind == "Alpha")
+        return { SetFromAlpha = function() end, SetToAlpha = function() end, SetDuration = function() end }
+    end
+    return group
+end
 GameFontNormalSmall = { GetFont = function() return "native-font", 10 end }
 NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 }
 HIGHLIGHT_FONT_COLOR = { r = 1, g = 1, b = 1 }
@@ -125,7 +138,11 @@ C_Spell = {
     GetSpellTexture = function(spellID) return 10000 + spellID end,
     GetSpellName = function(spellID)
         if spellID == 381748 then return "Bendición del Bronce" end
-        if spellID == 432778 then return "Intelecto Arcano" end
+        if spellID == 1459 or spellID == 432778 then return "Intelecto Arcano" end
+    end,
+    IsSpellInRange = function(spellID, unit)
+        local ranges = spellRange[spellID]
+        return ranges and ranges[unit]
     end,
 }
 EditModeManagerFrame = { IsEditModeActive = function() return editing end }
@@ -140,6 +157,7 @@ C_UnitAuras = {
     GetAuraDataBySpellName = function(unit, name, filter)
         assert(filter == "HELPFUL")
         reads[#reads + 1] = { unit, name }
+        if unavailable[unit] then error("aura access denied") end
         for _, aura in ipairs(auras[unit].buffs or {}) do
             if aura.name == name then return aura end
         end
@@ -561,7 +579,8 @@ first.Name = CreateFrame("FontString", nil, first)
 first.Name.rect, first.Name.scale = { first:GetLeft() + 48, first:GetTop() - 19, 55, 12 }, first.scale
 knownSpells[1459], knownDispels = true, { Curse = true }
 local intellect = aura(41)
-intellect.spellID, intellect.sourceUnit = 1459, "party4"
+intellect.spellID, intellect.name, intellect.sourceUnit = 10157, "Intelecto Arcano", "party4"
+spellRange[1459] = { party1 = true }
 auras.party1.buffs = { aura(1) }
 auras.party1.debuffs = { aura(42, "Curse"), aura(43, "Poison") }
 auras.party2.buffs = { intellect }
@@ -583,6 +602,20 @@ assert(missingBuff.point[1] == "TOPLEFT" and partyDispel.point[1] == "TOPLEFT")
 assert(missingBuff.point[4] == partyDispel.point[4] and missingBuff.point[4] > first:GetWidth())
 assert(missingBuff.point[5] > partyDispel.point[5] + partyDispel:GetHeight())
 assert(not missingBuff.clicks and not partyDispel.clicks)
+assert(missingBuff.rangePulse:IsPlaying() and missingBuff.rangePulse.looping == "BOUNCE")
+reads = {}
+spellRange[1459].party1 = false
+ticker.tick()
+assert(not missingBuff.rangePulse:IsPlaying() and #reads == 0)
+spellRange[1459].party1 = true
+ticker.tick()
+assert(missingBuff.rangePulse:IsPlaying())
+spellRange[1459].party1 = secret
+ticker.tick()
+assert(not missingBuff.rangePulse:IsPlaying() and #reads == 0)
+spellRange[1459].party1 = true
+ticker.tick()
+assert(missingBuff.rangePulse:IsPlaying())
 
 -- Health-only frames keep both rows at their edges even when the icons need separate columns.
 first.HealthBarContainer.rect = { first:GetLeft() + 47, first:GetTop() - 30, 70, 10 }
@@ -609,11 +642,12 @@ flush()
 assertAllReads("party1", true)
 assert(knowledgeReads == spellbookReads and not GameTooltip.owner)
 assert(#icons(first, false, true) == 0 and partyDispel.point[5] == dispelOffset)
-intellect.spellID = 432778
+assert(not missingBuff.rangePulse:IsPlaying() and not ticker)
+intellect.spellID, intellect.name = 432778, nil
 fire("UNIT_AURA", "party1")
 flush()
 assert(#icons(first, false, true) == 0)
-intellect.spellID = 1459
+intellect.spellID, intellect.name = 10157, "Intelecto Arcano"
 
 auras.party1.buffs[2] = nil
 invisibleUnits.party1 = true

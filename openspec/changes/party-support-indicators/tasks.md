@@ -6,6 +6,6 @@
 
 ## 2. Validation
 
-- [x] 2.1 Add simulated-client cases for missing and applied buffs, a second caster, restricted and invisible units, personal dispels, roster changes, tight layouts, alignment at the active buff icon size and unit-scoped aura reads.
+- [x] 2.1 Add simulated-client cases for missing and applied buffs, different ranks, range transitions, a second caster, restricted and invisible units, personal dispels, roster changes, tight layouts, alignment at the active buff icon size and unit-scoped aura reads.
 - [x] 2.2 Pass the shared checks, verify the ZIP and update the addon documentation.
 - [ ] 2.3 Verify the appearance on standard party frames in the actual Forever client. Check the mage example, an eligible and ineligible dispel, combat, scale and update cost.

@@ -43,17 +43,16 @@ function Auras.RefreshPartyBuffs()
         local known = isKnown(spellID)
         if Auras.IsReadable(known) and known then
             local icon = getTexture(spellID)
-            -- The Bronze aura has a different ID for each recipient class but shares its localized name.
-            local auraName = spell.namedAuraID and C_UnitAuras.GetAuraDataBySpellName
-                and getName and getName(spell.namedAuraID)
-            local canLookUp = spell.namedAuraID and Auras.IsReadable(auraName) and auraName
-                or not spell.namedAuraID and C_UnitAuras.GetUnitAuraBySpellID
-            if canLookUp and Auras.IsReadable(icon) and icon then
+            local auraID = spell.namedAuraID or spellID
+            local auraName = C_UnitAuras.GetAuraDataBySpellName and getName and getName(auraID)
+            auraName = Auras.IsReadable(auraName) and auraName or nil
+            local lookupByID = not spell.namedAuraID and C_UnitAuras.GetUnitAuraBySpellID ~= nil
+            if (auraName or lookupByID) and Auras.IsReadable(icon) and icon then
                 local alternateName = spell.alternateAuraID and getName and getName(spell.alternateAuraID)
                 local alternateAuraID = Auras.IsReadable(alternateName) and alternateName and spell.alternateAuraID
                 knownPartyBuffs[#knownPartyBuffs + 1] = {
-                    spellID = spellID, icon = icon,
-                    auraID = spell.namedAuraID or spellID, auraName = auraName, alternateAuraID = alternateAuraID,
+                    spellID = spellID, icon = icon, auraID = auraID, auraName = auraName,
+                    alternateAuraID = alternateAuraID, lookupByID = lookupByID,
                 }
             end
         end
@@ -70,15 +69,21 @@ local function isMissingBuff(unit, buff, isSecret)
         return false
     end
 
-    local ok, aura
+    -- Different ranks can use different aura IDs while sharing their localized name.
     if buff.auraName then
-        ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, unit, buff.auraName, Auras.Helpful)
-    else
-        local read = C_UnitAuras.GetUnitAuraBySpellID
-        ok, aura = pcall(read, unit, buff.auraID)
-        if alternate and ok and Auras.IsReadable(aura) and aura == nil then
-            ok, aura = pcall(read, unit, alternate)
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, unit, buff.auraName, Auras.Helpful)
+        if not ok or not Auras.IsReadable(aura) or aura ~= nil then
+            return false
         end
+    end
+    if not buff.lookupByID then
+        return true
+    end
+
+    local read = C_UnitAuras.GetUnitAuraBySpellID
+    local ok, aura = pcall(read, unit, buff.auraID)
+    if alternate and ok and Auras.IsReadable(aura) and aura == nil then
+        ok, aura = pcall(read, unit, alternate)
     end
     return ok and Auras.IsReadable(aura) and aura == nil
 end
