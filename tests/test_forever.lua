@@ -6,6 +6,7 @@ local knownDispels = { Poison = true }
 local knownSpells, invisibleUnits, secretSpells = {}, {}, {}
 local spellbookReads = 0
 local unavailable, auras, connected = {}, {}, {}
+local memberGuids = {}
 local calls = { checks = 0, sliders = 0 }
 local secret = {}
 
@@ -21,6 +22,7 @@ function frame:RegisterEvent(event) self.events[event] = true end
 function frame:SetAllPoints(target) self.allPoints = target end
 function frame:SetFrameLevel(level) self.level = level end
 function frame:GetFrameLevel() return self.level end
+function frame:SetAlpha(alpha) self.alpha = alpha end
 function frame:GetParent() return self.parent end
 function frame:GetName() return self.nameString end
 function frame:GetRect() return unpack(self.rect) end
@@ -94,6 +96,7 @@ function InCombatLockdown() return combat end
 function IsInGroup() return grouped end
 function IsInRaid() return raid end
 function UnitExists(unit) return auras[unit] ~= nil end
+function UnitGUID(unit) return memberGuids[unit] or unit end
 function UnitIsConnected(unit) return connected[unit] ~= false end
 function UnitIsVisible(unit) return not invisibleUnits[unit] end
 
@@ -314,10 +317,10 @@ auras.party2 = { buffs = { aura(9) } }
 fire("GROUP_ROSTER_UPDATE")
 flush()
 local firstIcons = icons(first, false)
-assert(#firstIcons == 5 and #icons(second, false) == 1)
+assert(#firstIcons == 6 and #icons(second, false) == 1)
 local firstIcon = firstIcons[1]
 assert(firstIcon:GetWidth() == 16 and firstIcon:GetHeight() == 16)
-assert(firstIcons[2].point[4] - firstIcon.point[4] == 21)
+assert(firstIcons[2].point[4] - firstIcon.point[4] == 19)
 assert(firstIcon.point[1] == "TOPLEFT" and firstIcon.point[4] == 130 and firstIcon.point[5] == -10)
 assert(firstIcon.count.text == 2 and firstIcon.cooldown.cooldownArgs[1] == 60)
 assert(firstIcon.motion and not firstIcon.clicks)
@@ -331,7 +334,7 @@ auras.party1.buffs[3].expirationTime = now + 7200
 controls.numericIndicator:SetValue(true)
 flush()
 local numericIcons = icons(first, false)
-assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 21)
+assert(numericIcons[2].point[4] - numericIcons[1].point[4] == 19)
 assert(#numericIcons > 0 and not firstIcon.cooldown:IsVisible())
 local label = firstIcon.durationLabel
 assert(label:IsVisible() and label.text == "40 s" and label.template == "GameFontNormalSmall" and label.font[2] == 6 and label.textColor[2] == 0.82)
@@ -352,7 +355,7 @@ now = 50
 controls.numericIndicator:SetValue(false)
 flush()
 assert(not ticker and not label:IsVisible() and firstIcon.cooldown:IsVisible())
-assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 21)
+assert(#icons(first, false) == #numericIcons and icons(first, false)[2].point[4] - firstIcon.point[4] == 19)
 firstIcon.scripts.OnEnter(firstIcon)
 assert(GameTooltip.aura[1] == "party1" and GameTooltip.aura[2] == 1)
 
@@ -363,7 +366,7 @@ fire("UNIT_AURA", "party1")
 assert(#timers == 1)
 flush()
 assertAllReads("party1", true)
-assert(#reads == 6 and reads[6][2] == "HARMFUL|RAID")
+assert(#reads == 7 and reads[7][2] == "HARMFUL|RAID")
 assert(icons(first, false)[1] == firstIcon and firstIcon.count.text == 4)
 
 auras.party1.buffs = { { auraInstanceID = 8, icon = 108, duration = secret, applications = secret } }
@@ -396,8 +399,8 @@ auras.party1.buffs = buffList(8)
 controls.numericIndicator:SetValue(true)
 flush()
 local belowIcons = icons(first, false)
-assert(#belowIcons == 5 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
-assert(belowIcons[5].point[4] == 130 and belowIcons[5].point[4] > first:GetWidth())
+assert(#belowIcons == 6 and belowIcons[1].point[4] == 46 and belowIcons[1].point[5] == -51)
+assert(belowIcons[6].point[4] == 141 and belowIcons[6].point[4] > first:GetWidth())
 controls.numericIndicator:SetValue(false)
 auras.party1.buffs = { aura(8) }
 flush()
@@ -436,7 +439,7 @@ for _, numeric in ipairs({ false, true }) do
     local iconSize = firstRow[1]:GetHeight()
     local pitch = firstRow[2].point[4] - firstRow[1].point[4]
     local barGap = first.ManaBar:GetBottom() - (first:GetTop() + firstRow[1].point[5])
-    assert(iconSize == 16 and barGap == 5 and pitch == 21, "the party must use consistent buff dimensions")
+    assert(iconSize == 16 and barGap == (numeric and 1 or 5) and pitch == 19, "consistent party buff dimensions")
     for index, member in ipairs(standardParty) do
         local row = icons(member, false)
         local icon = assert(row[1], "missing buff for " .. member.unit)
@@ -447,10 +450,10 @@ for _, numeric in ipairs({ false, true }) do
         assert(member.ManaBar:GetBottom() - top == barGap, "different gap below the bars for " .. member.unit)
         local nextMember = standardParty[index + 1]
         if nextMember then
-            assert(top - icon:GetHeight() >= nextMember:GetTop())
+            assert(top - icon:GetHeight() - (numeric and 8 or 0) >= nextMember:GetTop())
         end
         if numeric then
-            assert(icon.durationLabel:IsVisible() and icon.durationLabel.point[3] == "TOP")
+            assert(icon.durationLabel:IsVisible() and icon.durationLabel.point[3] == "BOTTOM")
         end
     end
 end
@@ -485,6 +488,47 @@ assert(icons(last, false)[1] == lowerRow[1] and lowerRow[1].durationLabel.point[
 first:Show()
 second:Show()
 last:Hide()
+
+-- Combat keeps the live party row, including textures the game can render without exposing to Lua.
+controls.numericIndicator:SetValue(false)
+combat, restricted = true, true
+fire("PLAYER_REGEN_DISABLED")
+flush()
+assert(icons(first, false)[1] == firstIcon and not firstIcon.retained)
+local combatBuff = aura(50)
+auras.party1.buffs = { combatBuff, { icon = secret, auraInstanceID = secret, duration = secret } }
+reads = {}
+fire("UNIT_AURA", "party1")
+flush()
+assertAllReads("party1", true)
+assert(firstIcon.auraID == 50 and icons(first, false)[2].texture.art == secret)
+assert(not icons(first, false)[2].cooldown:IsVisible())
+
+-- If the entire read fails, dim the last row only for the same observable member.
+unavailable.party1 = true
+fire("UNIT_AURA", "party1")
+flush()
+assert(icons(first, false)[1] == firstIcon and firstIcon.alpha < 1 and not firstIcon.auraID)
+unavailable.party1 = nil
+fire("UNIT_AURA", "party1")
+flush()
+assert(firstIcon.alpha == 1 and firstIcon.auraID == 50)
+unavailable.party1, memberGuids.party1 = true, "different member"
+fire("GROUP_ROSTER_UPDATE")
+flush()
+assert(#icons(first, false) == 0)
+unavailable.party1, memberGuids.party1 = nil, nil
+auras.party1.buffs = { combatBuff }
+fire("UNIT_AURA", "party1")
+flush()
+assert(icons(first, false)[1] == firstIcon and firstIcon.alpha == 1)
+auras.party1.buffs = {}
+fire("UNIT_AURA", "party1")
+flush()
+assert(#icons(first, false) == 0)
+combat, restricted = false, false
+fire("PLAYER_REGEN_ENABLED")
+flush()
 
 -- Standard portrait frames use native icons in separate red and purple rows.
 controls.numericIndicator:SetValue(false)

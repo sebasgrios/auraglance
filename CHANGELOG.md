@@ -4,7 +4,8 @@
 
 ## 1.1.0 candidate
 
-- Use 16 × 16 UI unit icons and shared spacing for active party buffs, based on the last visible member's scale. Show numeric timers inside the icons if the text would overlap the next frame.
+- Use 16 × 16 UI unit party buff icons with three units between icon edges. Keep numeric timers below the icons.
+- Keep active portrait buffs visible in combat when the client supplies their textures. Dim the previous icons during denied reads for the same observable member.
 - Show missing learned party buffs in red and personally dispellable debuffs in purple outside the right edge of portrait party frames.
 
 ## 1.0.0

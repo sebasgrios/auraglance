@@ -105,17 +105,22 @@ function Auras.CollectMissingPartyBuffs(unit, limit, result)
     return count
 end
 
-function Auras.Collect(unit, filter, limit, result)
-    local count = 0
-    if limit > 0 and canReadAuras() then
+function Auras.Collect(unit, filter, limit, result, partyBuffs)
+    local count, complete = 0, true
+    if limit > 0 and (partyBuffs or canReadAuras()) then
         local read = C_UnitAuras.GetAuraDataByIndex
         local index = 1
         while count < limit do
             local ok, aura = pcall(read, unit, index, filter)
-            if not ok or not Auras.IsReadable(aura) or not aura then
+            if not ok or not Auras.IsReadable(aura) then
+                complete = false
                 break
             end
-            if Auras.IsReadable(aura.icon) and aura.icon then
+            if not aura then break end
+            -- SetTexture accepts secret texture handles without exposing their values to Lua.
+            local icon = aura.icon
+            local readable = Auras.IsReadable(icon)
+            if readable and icon or partyBuffs and not readable then
                 count = count + 1
                 result[count] = aura
             end
@@ -125,5 +130,5 @@ function Auras.Collect(unit, filter, limit, result)
     for index = count + 1, #result do
         result[index] = nil
     end
-    return count
+    return count, complete
 end

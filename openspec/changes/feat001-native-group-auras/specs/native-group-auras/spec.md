@@ -12,9 +12,16 @@ The addon SHALL render readable active buff icons on visible native party member
 #### Scenario: Party spacing is constrained
 
 - **WHEN** there is limited vertical space below the status bars
-- **THEN** all visible members use 16 × 16 UI unit icons with the same horizontal spacing and gap below the bars, measured at the last visible member's scale
-- **AND** numeric duration labels move inside the icons across the party if the icons fit below the bars but the labels would overlap the next frame
-- **AND** a row whose icons cannot fit below the bars uses the side of the portrait at the shared icon size and spacing
+- **THEN** all visible members use 16 × 16 UI unit icons with three units between icon edges, measured at the last visible member's scale
+- **AND** the vertical gap between the bars and the row may narrow to leave room for numeric duration text below the icons
+- **AND** a row that cannot fit below the bars uses the side of the portrait at the shared icon size and horizontal spacing
+
+#### Scenario: Party buff data changes in combat
+
+- **WHEN** a visible portrait member's buffs are queried in combat
+- **THEN** the addon displays the textures the client makes available and uses readable data for durations, stacks and tooltips
+- **AND** if the query fails to provide live textures, the addon may keep the last displayed icons dimmed for the same observable member with verified identity
+- **AND** a readable empty result clears the icons
 
 ### Requirement: Personal raid dispels
 
@@ -32,7 +39,7 @@ The addon SHALL display raid buffs at the lower left and harmful auras eligible 
 
 ### Requirement: Native settings and lifecycle
 
-The addon SHALL support its activation, visibility and indicator settings through Blizzard's addon settings and clear stale visuals on native frame reuse or loss of readable data.
+The addon SHALL support its activation, visibility and indicator settings through Blizzard's addon settings. Native frame reuse clears stale visuals for the previous member.
 
 #### Scenario: Disable and re-enable
 
@@ -42,7 +49,7 @@ The addon SHALL support its activation, visibility and indicator settings throug
 #### Scenario: Choose the duration indicator
 
 - **WHEN** the user checks Remaining time in the Party settings
-- **THEN** readable remaining durations appear centered below party icons or inside them in tight layouts, in hours, minutes or seconds
+- **THEN** readable remaining durations appear centered below party icons in hours, minutes or seconds
 - **AND** clearing the checkbox switches timed icons to the circular cooldown and preserves buff spacing
 - **AND** raid icons remain inside the member frame and use circular cooldowns
 
