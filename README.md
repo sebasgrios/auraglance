@@ -1,7 +1,8 @@
 # AuraGlance
 
 <p align="center">
-  <img src="docs/images/auraglance-cover.png" alt="AuraGlance in WoW Forever. Four buff icons appear below a party member's health and resource bars, with remaining times below timed buffs.">
+  <img src="docs/images/without_buff.png" alt="A red-bordered Arcane Intellect reminder appears at the upper right of the party frame.">
+  <img src="docs/images/with_buff.png" alt="After Arcane Intellect is applied, its icon appears among the active buffs below the party frame and the reminder disappears.">
 </p>
 
 **See buffs and dispellable debuffs at a glance in World of Warcraft: Forever.** AuraGlance adds aura icons and cooldowns to the game's party and raid frames.
