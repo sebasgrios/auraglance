@@ -7,10 +7,11 @@
 
 - [ ] 2.1 Export the approved eye artwork for the game client and declare its texture in the TOC.
 - [ ] 2.2 Include the texture in the reproducible ZIP and set the TOC and package version to `1.2.0`.
+- [ ] 2.3 Declare `## Category: Glance` in the packaged AuraGlance TOC and coordinate the matching category update in LootGlance.
 
 ## 3. Validation
 
 - [ ] 3.1 Cover both compact layouts, the portrait buff row, buff application, dispel removal, range transitions, unknown range, low mana, matching dispel types, restricted data and frame reuse in offline fixtures.
 - [ ] 3.2 Run the shared checks, verify the ZIP and update the README, compatibility evidence, test matrix, changelog and CurseForge description for the new version.
-- [ ] 3.3 Install the ZIP in Forever and verify the AddOns icon, compact and portrait layout, mage buff and curse examples, a second friendly dispel type, spellbook changes, combat and group update cost. Record the results before release.
+- [ ] 3.3 Install the ZIP in Forever and verify the AddOns icon, compact and portrait layout, mage buff and curse examples, a second friendly dispel type, spellbook changes, combat and group update cost. Confirm AuraGlance appears under `Glance` on its own and shares that category with a matching LootGlance build. Record the results before release.
 - [ ] 3.4 Archive this change after `feat001-native-group-auras` and `party-support-indicators` have passed their client checks and been archived. Confirm that both resulting base specs have a written purpose before validating the archived specs.
