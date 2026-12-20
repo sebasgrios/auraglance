@@ -1,3 +1,7 @@
+## Purpose
+
+Identify AuraGlance in the native AddOns list with the selected artwork and include its client texture in the installable package.
+
 ## ADDED Requirements
 
 ### Requirement: AuraGlance icon in the native AddOns list
