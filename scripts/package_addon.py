@@ -1,4 +1,4 @@
-"""Build the client ZIP from the version and Lua load order in its TOC."""
+"""Build the client ZIP from its TOC version, Lua load order and icon."""
 
 import argparse
 import re
@@ -9,6 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 ADDON = "AuraGlance"
 VERSION = re.compile(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)")
+ICON_TEXTURE = re.compile(r"Interface\\AddOns\\AuraGlance\\([A-Za-z][A-Za-z0-9_]*)(?:\.tga)?")
 
 
 def build(source: Path, output: Path) -> Path:
@@ -24,6 +25,13 @@ def build(source: Path, output: Path) -> Path:
     for filename in files:
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*\.lua", filename):
             raise ValueError(f"Unsupported TOC entry: {filename}")
+
+    icons = [line.partition(":")[2].strip() for line in lines if line.startswith("## IconTexture:")]
+    if icons:
+        texture = ICON_TEXTURE.fullmatch(icons[0])
+        if len(icons) != 1 or texture is None:
+            raise ValueError("The TOC IconTexture must reference one local addon TGA")
+        files.append(f"{texture[1]}.tga")
 
     # Read all inputs before opening a destination that might already exist.
     members = [(name, (source / name).read_bytes()) for name in (manifest.name, *files)]

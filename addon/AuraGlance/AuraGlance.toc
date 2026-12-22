@@ -3,7 +3,9 @@
 ## Notes: Buffs and personal dispels for World of Warcraft: Forever
 ## Notes-esES: Beneficios y disipaciones personales para World of Warcraft: Forever
 ## Notes-esMX: Beneficios y disipaciones personales para World of Warcraft: Forever
-## Version: 1.1.0
+## Version: 1.2.0
+## Category: Glance
+## IconTexture: Interface\AddOns\AuraGlance\Icon
 ## SavedVariables: AuraGlanceDB
 
 Auras.lua

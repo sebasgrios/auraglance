@@ -11,16 +11,18 @@
 
 | Where | What you see |
 | --- | --- |
-| **Party frames** | Active buffs appear below each member's bars. To the right, red icons align with the top of the name panel and show buffs your character can provide. They pulse when the member is within the spell's range. Purple icons align with the bottom of the bars and show debuffs your character can dispel. Both match the active buff icon size. Enable **Remaining time** for text below timed icons. The final minute counts down in white seconds. |
-| **Raid and raid-style party frames** | Buffs start at the lower left. Debuffs your character can dispel start at the lower right. Both use a circular cooldown and fill toward the center. |
+| **Party frames** | Active buffs appear below each member's bars. To the right, red icons align with the top of the name panel and show missing buffs your character can provide. Purple icons align with the bottom of the bars and show debuffs your character can dispel. Both match the active buff icon size. Enable **Remaining time** for text below timed icons. The final minute counts down in white seconds. |
+| **Raid and raid-style party frames** | Red missing-buff reminders start at the lower left. Purple dispellable debuffs start at the lower right and show circular cooldowns for timed effects. Both rows fill toward the center. |
 | **Settings → AddOns → AuraGlance** | General activation and separate **Party** and **Raid** options. The panel follows the game's language for Spanish and English, with English as the fallback. |
 
 Active buff rows in portrait party frames use 16 × 16 UI unit icons with three units between their edges, based on the last visible member's scale. Stack count text uses half the icon height. A row moves beside its frame if it cannot fit below the bars. Dimmed icons in combat show the last displayed buffs when the client temporarily blocks the aura query. In compact frames, dispellable debuffs get the available space first.
 
+Red and purple icons pulse when Forever confirms that the appropriate buff or dispel spell is in range. With unknown range, the icons stay steady.
+
 ## Install
 
 1. Extract the `AuraGlance` folder from the addon ZIP into Forever's `Interface/AddOns/` directory.
-2. Restart the game and enable **AuraGlance** in the AddOns list.
+2. Restart the game and enable **AuraGlance** under **Glance** in the AddOns list.
 3. Join a party or raid. Use the **Party** and **Raid** panels to choose which effects to display.
 
 AuraGlance requires no other addons. To build the ZIP, run `python3 scripts/package_addon.py` from the repository root. The archive is written to `dist/`.

@@ -18,7 +18,7 @@ local layoutTolerance = 0.001
 local compactBuffGap = 1
 local compactBottomGap = 3
 local missingBuffBorder = { 0.9, 0.35, 0.35, 0.85 }
-local partyDispelBorder = { 0.68, 0.4, 0.92, 0.85 }
+local dispelBorder = { 0.68, 0.4, 0.92, 0.85 }
 local partyStyle = { gap = partyBarGap }
 local timedIcons, rangeIcons = {}, {}
 local iconTicker
@@ -57,9 +57,33 @@ local function stopRangePulse(icon)
     end
 end
 
+local function clearRange(icon)
+    if rangeIcons[icon] then
+        rangeIcons[icon] = nil
+        stopRangePulse(icon)
+    end
+    icon.dispelSpells = nil
+end
+
+local function spellInRange(spellID, unit)
+    local ok, inRange = pcall(C_Spell.IsSpellInRange, spellID, unit)
+    return ok and Auras.IsReadable(inRange) and inRange == true
+end
+
+local function matchingSpellInRange(icon)
+    if icon.spellID then
+        return spellInRange(icon.spellID, icon.unit)
+    end
+    for _, spellID in ipairs(icon.dispelSpells) do
+        if spellInRange(spellID, icon.unit) then
+            return true
+        end
+    end
+    return false
+end
+
 local function updateSpellRange(icon)
-    local ok, inRange = pcall(C_Spell.IsSpellInRange, icon.spellID, icon.unit)
-    if not ok or not Auras.IsReadable(inRange) or inRange ~= true then
+    if not matchingSpellInRange(icon) then
         stopRangePulse(icon)
         return
     end
@@ -93,7 +117,11 @@ local function tickIcons()
         end
     end
     for icon in pairs(rangeIcons) do
-        updateSpellRange(icon)
+        if icon:IsVisible() then
+            updateSpellRange(icon)
+        else
+            clearRange(icon)
+        end
     end
     stopTickerIfIdle()
 end
@@ -175,14 +203,12 @@ local function createIcon(parent, harmful, borderColor)
     frame.cooldown:SetHideCountdownNumbers(true)
     frame.count = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     frame.count:SetPoint("BOTTOMRIGHT", 0, 0)
-    if harmful or borderColor then
+    if borderColor then
         frame.border = frame:CreateTexture(nil, "OVERLAY")
         frame.border:SetTexture("Interface\\Buttons\\UI-Debuff-Overlays")
         frame.border:SetTexCoord(0.296875, 0.5703125, 0, 0.515625)
         frame.border:SetAllPoints()
-        if borderColor then
-            frame.border:SetVertexColor(unpack(borderColor))
-        end
+        frame.border:SetVertexColor(unpack(borderColor))
     end
     return frame
 end
@@ -191,10 +217,7 @@ local function hideFrom(icons, first, last)
     for index = first, last do
         local icon = icons[index]
         clearDurationLabel(icon)
-        if rangeIcons[icon] then
-            rangeIcons[icon] = nil
-            stopRangePulse(icon)
-        end
+        clearRange(icon)
         icon:Hide()
         icon.unit, icon.auraID, icon.spellID = nil, nil, nil
     end
@@ -248,9 +271,14 @@ local function showIcon(root, icons, index, unit, aura, anchor, x, row)
     end
     local auraID = Auras.IsReadable(aura.auraInstanceID) and aura.auraInstanceID or nil
     local spellID = row.borderColor == missingBuffBorder and aura.spellID or nil
+    local dispelSpells = harmful and Auras.GetDispelSpells(aura.dispelName) or nil
+    local rebound = icon.unit ~= unit or icon.auraID ~= auraID or icon.spellID ~= spellID
     local tooltipOwned = GameTooltip and GameTooltip:IsOwned(icon)
-    if tooltipOwned and (icon.unit ~= unit or icon.auraID ~= auraID or icon.spellID ~= spellID) then
+    if tooltipOwned and rebound then
         hideTooltip(icon)
+    end
+    if rebound or icon.dispelSpells ~= dispelSpells then
+        clearRange(icon)
     end
     icon.unit, icon.auraID, icon.spellID = unit, auraID, spellID
     icon.texture:SetTexture(aura.icon)
@@ -275,20 +303,11 @@ local function showIcon(root, icons, index, unit, aura, anchor, x, row)
         icon.cooldown:Clear()
         icon.cooldown:Hide()
     end
-    if icon.border and not row.borderColor then
-        local dispel = Auras.IsReadable(aura.dispelName) and aura.dispelName or nil
-        local color = dispel and DebuffTypeColor and DebuffTypeColor[dispel]
-        if AuraUtil and AuraUtil.SetAuraBorderColor then
-            AuraUtil.SetAuraBorderColor(icon.border, dispel)
-        elseif color then
-            icon.border:SetVertexColor(color.r, color.g, color.b)
-        else
-            icon.border:SetVertexColor(0.8, 0, 0)
-        end
-    end
     positionIcon(icon, root, anchor, x, row)
     icon:Show()
-    if spellID and C_Spell and C_Spell.IsSpellInRange and C_Timer.NewTicker and icon.CreateAnimationGroup then
+    if (spellID or dispelSpells) and C_Spell and C_Spell.IsSpellInRange
+        and C_Timer.NewTicker and icon.CreateAnimationGroup and icon:IsVisible() then
+        icon.dispelSpells = dispelSpells
         rangeIcons[icon] = true
         updateSpellRange(icon)
         startTickerIfNeeded()
@@ -395,8 +414,8 @@ local function placeRow(state, unit, row)
     local size = row.size
     local labelHeight = row.numeric and durationFontSize or 0
     local cellWidth = size
-    if not row.harmful and not row.borderColor then
-        cellWidth = row.party and row.cellWidth or size + compactBuffGap
+    if row.party and not row.harmful and not row.borderColor then
+        cellWidth = row.cellWidth
     end
     local side = (cellWidth - size) / 2
     local step = cellWidth + row.spacing
@@ -609,7 +628,7 @@ local function placePartySupportRows(state, unit, row, options, bottom, width, h
 
     local dispelCount, missingCount = 0, 0
     if lowerBottom >= 0 and lowerBottom + size <= screenTop then
-        row.harmful, row.borderColor = true, partyDispelBorder
+        row.harmful, row.borderColor = true, dispelBorder
         row.bottom, row.dy = lowerBottom, lowerBottom + size - frameTop
         dispelCount = placeRow(state, unit, row)
     end
@@ -675,6 +694,7 @@ function View.Render(state, unit, options)
             debuffSize = math.min(debuffSize, maxCompactIconSize)
             if debuffSize > 0 and debuffSize + offset + margin <= height then
                 row.harmful, row.size, row.spacing = true, debuffSize, debuffSpacing
+                row.borderColor = dispelBorder
                 debuffCount = placeRow(state, unit, row)
                 if debuffCount > 0 then
                     -- Reserve through the left edge of the last visible dispel icon.
@@ -682,9 +702,10 @@ function View.Render(state, unit, options)
                 end
             end
         end
-        if options.raidBuffs and buffSize > 0 and buffSize + offset + margin <= height then
-            row.harmful, row.size, row.spacing = false, buffSize, 0
-            buffCount = placeRow(state, unit, row)
+        if options.raidBuffs and Auras.HasKnownPartyBuffs() and buffSize > 0 and buffSize + offset + margin <= height then
+            row.harmful, row.size, row.spacing = false, buffSize, compactBuffGap
+            row.borderColor = missingBuffBorder
+            missingCount = placeRow(state, unit, row)
         end
     end
     hideFrom(state.buffs, buffCount + 1, state.visibleBuffs)

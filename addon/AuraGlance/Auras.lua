@@ -15,6 +15,28 @@ local partyBuffSpells = {
     { spellID = 364342, namedAuraID = 381748 },   -- Blessing of the Bronze
 }
 local knownPartyBuffs = {}
+local knownDispels = {}
+
+-- Only targeted friendly spells belong here. The native aura filter still decides eligibility.
+local friendlyDispels = {
+    [475] = { "Curse" },                         -- Mage: Remove Curse
+    [2782] = { "Curse", "Poison" },              -- Druid: Remove Corruption
+    [88423] = { "Magic", talent = 392378, extra = { "Curse", "Poison" } }, -- Druid: Nature's Cure
+    [4987] = { "Magic", talent = 393024, extra = { "Disease", "Poison" } }, -- Paladin: Cleanse
+    [213644] = { "Disease", "Poison" },           -- Paladin: Cleanse Toxins
+    [527] = { "Magic", talent = 390632, extra = { "Disease" } }, -- Priest: Purify
+    [213634] = { "Disease" },                     -- Priest: Purify Disease
+    [51886] = { "Curse" },                        -- Shaman: Cleanse Spirit
+    [77130] = { "Magic", talent = 383016, extra = { "Curse" } }, -- Shaman: Purify Spirit
+    [115450] = { "Magic", talent = 388874, extra = { "Disease", "Poison" } }, -- Monk: Detox (Mistweaver)
+    [218164] = { "Disease", "Poison" },            -- Monk: Detox
+    [365585] = { "Poison" },                       -- Evoker: Expunge
+    [360823] = { "Poison", "Magic" },              -- Evoker: Naturalize
+    [374251] = { "Bleed", "Curse", "Disease", "Poison" }, -- Evoker: Cauterizing Flame
+    [132411] = { "Magic" },                        -- Warlock: Singe Magic (Grimoire of Sacrifice)
+    [89808] = { "Magic", pet = true },            -- Warlock: Singe Magic (Imp)
+    [115276] = { "Magic", pet = true },           -- Warlock: Sear Magic (Fel Imp)
+}
 
 function Auras.IsReadable(value)
     return not issecretvalue or not issecretvalue(value)
@@ -29,8 +51,7 @@ local function canReadAuras()
     return not (restricted and restricted())
 end
 
-function Auras.RefreshPartyBuffs()
-    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
+local function refreshPartyBuffs(isKnown)
     local getTexture = C_Spell and C_Spell.GetSpellTexture
     local getName = C_Spell and C_Spell.GetSpellName
     knownPartyBuffs = {}
@@ -56,6 +77,59 @@ function Auras.RefreshPartyBuffs()
                 }
             end
         end
+    end
+end
+
+local function cacheDispelTypes(spellID, types)
+    for _, dispelType in ipairs(types) do
+        local spells = knownDispels[dispelType]
+        if not spells then
+            spells = {}
+            knownDispels[dispelType] = spells
+        end
+        spells[#spells + 1] = spellID
+    end
+end
+
+function Auras.RefreshSpellbook()
+    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
+    refreshPartyBuffs(isKnown)
+    knownDispels = {}
+    if not isKnown then
+        return
+    end
+
+    local getOverride = C_Spell and C_Spell.GetOverrideSpell
+    local petBank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
+    local seen = {}
+    for baseID, baseTypes in pairs(friendlyDispels) do
+        local spellID = getOverride and getOverride(baseID)
+        if not Auras.IsReadable(spellID) or not spellID or spellID == 0 then
+            spellID = baseID
+        end
+        if not seen[spellID] then
+            local types = friendlyDispels[spellID] or baseTypes
+            local known
+            if types.pet then
+                known = petBank and isKnown(spellID, petBank)
+            else
+                known = isKnown(spellID)
+            end
+            if Auras.IsReadable(known) and known then
+                seen[spellID] = true
+                cacheDispelTypes(spellID, types)
+                local talentKnown = types.talent and isKnown(types.talent)
+                if Auras.IsReadable(talentKnown) and talentKnown then
+                    cacheDispelTypes(spellID, types.extra)
+                end
+            end
+        end
+    end
+end
+
+function Auras.GetDispelSpells(dispelType)
+    if Auras.IsReadable(dispelType) and dispelType then
+        return knownDispels[dispelType]
     end
 end
 

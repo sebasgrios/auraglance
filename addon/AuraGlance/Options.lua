@@ -5,7 +5,7 @@ local spanish = locale == "esES" or locale == "esMX"
 local definitions = {
     { "enabled", true, "Enable AuraGlance", "Activar AuraGlance" },
     { "partyBuffs", true, "Show party buffs", "Mostrar beneficios del grupo", "party" },
-    { "raidBuffs", true, "Show raid buffs", "Mostrar beneficios de la banda", "raid" },
+    { "raidBuffs", true, "Show missing raid buffs", "Mostrar beneficios faltantes de la banda", "raid" },
     { "raidDispels", true, "Show dispellable raid debuffs", "Mostrar perjuicios disipables de la banda", "raid" },
     { "numericIndicator", false, "Remaining time", "Tiempo restante", "party" },
 }

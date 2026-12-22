@@ -3,8 +3,8 @@ local grouped, raid, combat, editing, restricted = false, false, false, false, f
 local now, ticker = 50
 local gameLocale = "esES"
 local knownDispels = { Poison = true }
-local knownSpells, invisibleUnits, secretSpells = {}, {}, {}
-local spellRange = {}
+local knownSpells, knownPetSpells, invisibleUnits, secretSpells = {}, {}, {}, {}
+local spellRange, spellOverrides, rangeReads = {}, {}, {}
 local spellbookReads = 0
 local unavailable, auras, connected = {}, {}, {}
 local memberGuids = {}
@@ -112,6 +112,7 @@ function UnitExists(unit) return auras[unit] ~= nil end
 function UnitGUID(unit) return memberGuids[unit] or unit end
 function UnitIsConnected(unit) return connected[unit] ~= false end
 function UnitIsVisible(unit) return not invisibleUnits[unit] end
+function UnitPower() return 0 end
 
 WOW_PROJECT_ID, WOW_PROJECT_CAMELOT = 18, 18
 function GetTime() return now end
@@ -128,21 +129,27 @@ C_Secrets = {
     ShouldAurasBeSecret = function() return restricted end,
     ShouldSpellAuraBeSecret = function(spellID) return secretSpells[spellID] end,
 }
+Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 } }
 C_SpellBook = {
-    IsSpellKnown = function(spellID)
+    IsSpellKnown = function(spellID, bank)
         spellbookReads = spellbookReads + 1
-        return knownSpells[spellID] == true
+        local spells = bank == Enum.SpellBookSpellBank.Pet and knownPetSpells or knownSpells
+        return spells[spellID] == true
     end,
 }
 C_Spell = {
+    GetOverrideSpell = function(spellID) return spellOverrides[spellID] or spellID end,
     GetSpellTexture = function(spellID) return 10000 + spellID end,
     GetSpellName = function(spellID)
         if spellID == 381748 then return "Bendición del Bronce" end
         if spellID == 1459 or spellID == 432778 then return "Intelecto Arcano" end
     end,
     IsSpellInRange = function(spellID, unit)
+        rangeReads[#rangeReads + 1] = { spellID, unit }
         local ranges = spellRange[spellID]
-        return ranges and ranges[unit]
+        local result = ranges and ranges[unit]
+        if result == "denied" then error("spell range unavailable") end
+        return result
     end,
 }
 EditModeManagerFrame = { IsEditModeActive = function() return editing end }
@@ -326,7 +333,9 @@ flush()
 assert(#reads == 0)
 assert(AuraGlanceDB.iconSize == nil and AuraGlanceDB.spacing == nil)
 assert(calls.category == "AuraGlance" and calls.checks == 5 and calls.sliders == 0)
-assert(controls.enabled.label == "Activar AuraGlance" and controls.raidBuffs.label == "Mostrar beneficios de la banda")
+assert(controls.enabled.label == "Activar AuraGlance" and controls.raidBuffs.label == "Mostrar beneficios faltantes de la banda")
+assert(addon.InitializeOptions({ raidBuffs = false, raidDispels = false }).raidBuffs == false)
+assert(addon.InitializeOptions({ raidBuffs = false, raidDispels = false }).raidDispels == false)
 
 -- Default party gap, native text/countdown and hover without mouse clicks.
 grouped = true
@@ -578,9 +587,11 @@ controls.numericIndicator:SetValue(false)
 first.Name = CreateFrame("FontString", nil, first)
 first.Name.rect, first.Name.scale = { first:GetLeft() + 48, first:GetTop() - 19, 55, 12 }, first.scale
 knownSpells[1459], knownDispels = true, { Curse = true }
+knownSpells[475], knownSpells[365585] = true, true
 local intellect = aura(41)
 intellect.spellID, intellect.name, intellect.sourceUnit = 10157, "Intelecto Arcano", "party4"
 spellRange[1459] = { party1 = true }
+spellRange[475], spellRange[365585] = { party1 = false }, { party1 = true }
 auras.party1.buffs = { aura(1) }
 auras.party1.debuffs = { aura(42, "Curse"), aura(43, "Poison") }
 auras.party2.buffs = { intellect }
@@ -603,6 +614,35 @@ assert(missingBuff.point[4] == partyDispel.point[4] and missingBuff.point[4] > f
 assert(missingBuff.point[5] > partyDispel.point[5] + partyDispel:GetHeight())
 assert(not missingBuff.clicks and not partyDispel.clicks)
 assert(missingBuff.rangePulse:IsPlaying() and missingBuff.rangePulse.looping == "BOUNCE")
+assert(not partyDispel.rangePulse)
+do
+    reads, rangeReads = {}, {}
+    local before = spellbookReads
+    spellRange[475].party1 = true
+    ticker.tick()
+    assert(partyDispel.rangePulse:IsPlaying() and UnitPower("player") == 0)
+    assert(#reads == 0 and spellbookReads == before and #rangeReads == 2)
+    for _, check in ipairs(rangeReads) do
+        assert(check[2] == "party1" and (check[1] == 475 or check[1] == 1459))
+    end
+    partyDispel.scripts.OnEnter(partyDispel)
+    assert(GameTooltip:IsOwned(partyDispel) and GameTooltip.aura[2] == 42)
+    partyDispel.scripts.OnLeave(partyDispel)
+    for _, unavailableRange in ipairs({ false, secret, "denied" }) do
+        spellRange[475].party1 = unavailableRange
+        ticker.tick()
+        assert(not partyDispel.rangePulse:IsPlaying())
+    end
+    spellRange[475].party1 = nil
+    ticker.tick()
+    assert(not partyDispel.rangePulse:IsPlaying())
+    auras.party1.debuffs[1].dispelName, knownDispels[secret] = secret, true
+    spellRange[475].party1 = true
+    fire("UNIT_AURA", "party1")
+    flush()
+    assert(icons(first, true)[1] == partyDispel and not partyDispel.rangePulse:IsPlaying())
+    auras.party1.debuffs[1].dispelName, knownDispels[secret] = "Curse", nil
+end
 reads = {}
 spellRange[1459].party1 = false
 ticker.tick()
@@ -642,7 +682,7 @@ flush()
 assertAllReads("party1", true)
 assert(knowledgeReads == spellbookReads and not GameTooltip.owner)
 assert(#icons(first, false, true) == 0 and partyDispel.point[5] == dispelOffset)
-assert(not missingBuff.rangePulse:IsPlaying() and not ticker)
+assert(not missingBuff.rangePulse:IsPlaying() and partyDispel.rangePulse:IsPlaying() and ticker)
 intellect.spellID, intellect.name = 432778, nil
 fire("UNIT_AURA", "party1")
 flush()
@@ -681,9 +721,15 @@ assert(#icons(first, false, true) == 0 and #icons(first, true) == 0)
 UIParent.rect[3] = 900
 first.NotPresentIcon:Hide()
 knownSpells[1459], knownDispels = nil, { Poison = true }
+knownSpells[475] = nil
 fire("PLAYER_SPECIALIZATION_CHANGED", "player")
 flush()
 assert(#icons(first, false, true) == 0 and icons(first, true)[1].auraID == 43)
+assert(partyDispel.rangePulse:IsPlaying())
+knownSpells[365585] = nil
+fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+flush()
+assert(icons(first, true)[1] == partyDispel and not partyDispel.rangePulse:IsPlaying() and not ticker)
 knownSpells[364342] = true
 local bronze = aura(44)
 bronze.spellID, bronze.name = 381753, "Bendición del Bronce"
@@ -713,44 +759,83 @@ compact.statusText = CreateFrame("FontString", nil, compact)
 compact.statusText.rect = { 3, 10, 66, 12 }
 compact.statusText.stringWidth, compact.statusText.justify = secret, "CENTER"
 auras.player = { buffs = { aura(20) }, debuffs = { aura(21, "Poison"), aura(22, "Magic") } }
+knownSpells[1459], knownSpells[2782] = true, true
+spellRange[1459].player = true
+spellRange[2782] = { player = true }
+fire("SPELLS_CHANGED")
 controls.partyBuffs:SetValue(false)
 controls.numericIndicator:SetValue(true)
 PartyFrame:Layout()
 flush()
-local compactBuff, compactDispel = icons(compact, false)[1], icons(compact, true)[1]
+local compactBuff, compactDispel = icons(compact, false, true)[1], icons(compact, true)[1]
 assert(compactBuff and compactDispel and compactDispel.auraID == 21)
+assert(#icons(compact, false) == 0 and compactBuff.spellID == 1459)
 assert(compactBuff.point[1] == "BOTTOMLEFT" and compactDispel.point[1] == "BOTTOMRIGHT")
-assert(compactBuff.cooldown:IsVisible() and compactDispel.cooldown:IsVisible() and not compactBuff.durationLabel)
+assert(not compactBuff.cooldown:IsVisible() and compactDispel.cooldown:IsVisible() and not compactBuff.durationLabel)
+assert(compactBuff.rangePulse:IsPlaying() and compactDispel.rangePulse:IsPlaying())
 assert(compactBuff.point[5] == 3 and compactDispel.point[5] == 3)
 assert(compactBuff:GetWidth() == 14 and compactDispel:GetWidth() == 14)
 assert(compactBuff.point[4] == 2 and compactDispel.point[4] == -2)
 compact.statusText.rect[1] = secret
 fire("UNIT_AURA", "player")
 flush()
-assert(#icons(compact, false) == 1 and #icons(compact, true) == 1)
+assert(#icons(compact, false, true) == 1 and #icons(compact, true) == 1)
 assert(compactBuff.point[4] == 2 and compactDispel.point[4] == -2)
 compact.statusText:Hide()
 fire("UNIT_AURA", "player")
 flush()
 assert(compactBuff.point[4] == 2 and compactDispel.point[4] == -2)
+reads = {}
+spellRange[1459].player, spellRange[2782].player = false, nil
+ticker.tick()
+assert(not compactBuff.rangePulse:IsPlaying() and not compactDispel.rangePulse:IsPlaying() and #reads == 0)
+spellRange[1459].player, spellRange[2782].player = true, true
+ticker.tick()
+assert(compactBuff.rangePulse:IsPlaying() and compactDispel.rangePulse:IsPlaying())
+auras.player.buffs[2] = intellect
+table.remove(auras.player.debuffs, 1)
+fire("UNIT_AURA", "player")
+flush()
+assertAllReads("player", true)
+assert(#icons(compact, false, true) == 0 and #icons(compact, true) == 0 and not ticker)
+assert(not compactBuff.rangePulse:IsPlaying() and not compactDispel.rangePulse:IsPlaying())
+auras.player.buffs[2] = nil
+table.insert(auras.player.debuffs, 1, aura(21, "Poison"))
 knownDispels = { Magic = true }
+knownSpells[2782], knownSpells[88423], spellOverrides[2782] = nil, true, 88423
+spellRange[88423] = { player = true }
 fire("SPELLS_CHANGED")
 flush()
-assert(icons(compact, true)[1].auraID == 22)
+assert(compactDispel.auraID == 22 and compactDispel.rangePulse:IsPlaying())
+spellRange[88423].player = false
+knownPetSpells[89808], spellRange[89808] = true, { player = true }
+fire("UNIT_PET", "player")
+flush()
+assert(compactDispel.rangePulse:IsPlaying())
+knownPetSpells[89808] = nil
+fire("UNIT_PET", "player")
+flush()
+assert(not compactDispel.rangePulse:IsPlaying())
+spellRange[88423].player = true
 knownDispels = { Poison = true }
 controls.raidBuffs:SetValue(false)
 flush()
-assert(#icons(compact, false) == 0 and icons(compact, true)[1].auraID == 21)
+assert(#icons(compact, false, true) == 0 and compactDispel.auraID == 21)
+assert(not compactDispel.rangePulse:IsPlaying() and not ticker)
+knownSpells[392378] = true
+fire("PLAYER_TALENT_UPDATE")
+flush()
+assert(compactDispel.rangePulse:IsPlaying())
 controls.raidDispels:SetValue(false)
 controls.raidBuffs:SetValue(true)
 flush()
-assert(#icons(compact, false) == 1 and #icons(compact, true) == 0)
+assert(#icons(compact, false, true) == 1 and #icons(compact, true) == 0)
 compact.name = CreateFrame("FontString", nil, compact)
 compact.name.rect = { 0, 27, 96, 9 }
 compact.name.stringWidth, compact.name.justify = 96, "LEFT"
 fire("UNIT_NAME_UPDATE", "player")
 flush()
-assert(#icons(compact, false) == 1 and icons(compact, false)[1].point[5] == 3)
+assert(#icons(compact, false, true) == 1 and compactBuff.point[5] == 3)
 controls.raidDispels:SetValue(true)
 controls.numericIndicator:SetValue(false)
 controls.partyBuffs:SetValue(true)
@@ -758,6 +843,14 @@ controls.partyBuffs:SetValue(true)
 -- Conversion and personal dispels. Other categories are excluded by the native filter.
 raid = true
 CompactPartyFrame:Hide()
+rangeReads = {}
+ticker.tick()
+assert(#rangeReads == 0)
+assert(not compactBuff.rangePulse:IsPlaying() and not compactDispel.rangePulse:IsPlaying())
+knownSpells[21562] = true
+spellRange[1459].raid1, spellRange[1459].raid2 = true, true
+spellRange[88423].raid1 = true
+fire("SPELLS_CHANGED")
 auras.raid1 = { buffs = buffList(8), debuffs = {
     aura(10, "Magic"), aura(11, "Poison"), aura(12, "Disease"), aura(13, "Curse"),
 } }
@@ -767,28 +860,31 @@ auras.raidpet1 = { buffs = buffList(3) }
 fire("GROUP_ROSTER_UPDATE")
 flush()
 local dispels = icons(raidOne, true)
-local buffs = icons(raidOne, false)
+local buffs = icons(raidOne, false, true)
 assert(#dispels == 1 and dispels[1].auraID == 11 and #icons(raidTwo, true) == 0)
 assert(#buffs > 1 and buffs[1].point[1] == "BOTTOMLEFT" and buffs[1].point[4] < buffs[2].point[4])
 assert(buffs[2].point[4] - buffs[1].point[4] - buffs[1]:GetWidth() == 1)
 assert(dispels[1].point[1] == "BOTTOMRIGHT" and dispels[1]:GetHeight() == 14)
+assert(dispels[1].border.color[3] > dispels[1].border.color[1])
+assert(dispels[1].rangePulse:IsPlaying() and buffs[1].rangePulse:IsPlaying())
+assert(#icons(raidOne, false) == 0)
 controls.numericIndicator:SetValue(true)
 flush()
-assert(not ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
-assert(not buffs[1].durationLabel and buffs[1].cooldown:IsVisible())
+assert(ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
+assert(not buffs[1].durationLabel and not buffs[1].cooldown:IsVisible())
 assert(dispels[1].point[5] >= 2 and buffs[1].point[5] == dispels[1].point[5])
 controls.numericIndicator:SetValue(false)
 flush()
-assert(not ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
-assert(#icons(raidThree, false) == 2 and #icons(pet, false) == 0)
-assert(#icons(first, false) == 0 and #icons(compact, false) == 0)
+assert(ticker and not dispels[1].durationLabel and dispels[1].cooldown:IsVisible())
+assert(#icons(raidThree, false, true) == 2 and #icons(pet, false, true) == 0)
+assert(#icons(first, false) == 0 and #icons(compact, false, true) == 0)
 
 knownDispels = { Magic = true, Curse = true, Disease = true }
 fire("SPELLS_CHANGED")
 flush()
 assert(#icons(raidOne, true) == 3 and #icons(raidTwo, true) == 1)
 
-local expandedDispels, expandedBuffs = icons(raidOne, true), icons(raidOne, false)
+local expandedDispels, expandedBuffs = icons(raidOne, true), icons(raidOne, false, true)
 assert(expandedDispels[1].point[4] > expandedDispels[2].point[4])
 local lastBuff = expandedBuffs[#expandedBuffs]
 local lastDispel = expandedDispels[#expandedDispels]
@@ -796,11 +892,11 @@ assert(lastBuff.point[4] + lastBuff:GetWidth() < raidOne:GetWidth() + lastDispel
 raidOne.rect[3], raidOne.rect[4] = 65, 40
 raidOne.scripts.OnSizeChanged(raidOne)
 flush()
-assert(#icons(raidOne, true) == 3 and #icons(raidOne, false) == 0)
+assert(#icons(raidOne, true) == 3 and #icons(raidOne, false, true) == 0)
 knownDispels = {}
 fire("ACTIVE_TALENT_GROUP_CHANGED")
 flush()
-assert(#icons(raidOne, true) == 0 and #icons(raidOne, false) > 0)
+assert(#icons(raidOne, true) == 0 and #icons(raidOne, false, true) > 0)
 
 -- Native occupied text prevents rendering on top of it.
 raidTwo.name = CreateFrame("FontString", nil, raidTwo)
@@ -808,15 +904,19 @@ raidTwo.name.rect = { 2, 2, 92, 12 }
 raidTwo.name.stringWidth, raidTwo.name.justify = 92, "LEFT"
 fire("UNIT_NAME_UPDATE", "raid2")
 flush()
-assert(#icons(raidTwo, false) == 0)
+assert(#icons(raidTwo, false, true) == 0)
 raidTwo.name.rect[1] = secret
 fire("UNIT_NAME_UPDATE", "raid2")
 flush()
-assert(#icons(raidTwo, false) == 0)
+assert(#icons(raidTwo, false, true) == 0)
 raidTwo.name:Hide()
-
+fire("UNIT_NAME_UPDATE", "raid2")
+flush()
+local previousReminder = assert(icons(raidTwo, false, true)[1])
+assert(previousReminder.rangePulse:IsPlaying())
 reads = {}
 CompactUnitFrame_SetUnit(raidTwo, "raid3")
+assert(not previousReminder.rangePulse:IsPlaying() and not previousReminder.unit)
 flush()
 reads = {}
 fire("UNIT_AURA", "raid2")
@@ -825,28 +925,28 @@ assert(#reads == 0)
 fire("UNIT_AURA", "raid3")
 flush()
 assertAllReads("raid3", true)
-assert(#icons(raidTwo, false) == 2 and icons(raidTwo, false)[1].unit == "raid3")
+assert(#icons(raidTwo, false, true) == 2 and previousReminder.unit == "raid3")
 
 -- Disconnected members retain their binding but cannot show stale auras.
 connected.raid3 = false
 fire("UNIT_CONNECTION", "raid3")
 flush()
-assert(#icons(raidTwo, false) == 0)
+assert(#icons(raidTwo, false, true) == 0)
 connected.raid3 = true
 fire("UNIT_CONNECTION", "raid3")
 flush()
-assert(#icons(raidTwo, false) == 2)
+assert(#icons(raidTwo, false, true) == 2)
 unavailable.raid3 = true
 fire("UNIT_AURA", "raid3")
 flush()
-assert(#icons(raidTwo, false) == 0)
+assert(#icons(raidTwo, false, true) == 0)
 unavailable.raid3 = nil
 
 combat, restricted = true, true
 reads = {}
 fire("PLAYER_REGEN_DISABLED")
 flush()
-assert(#reads == 0 and #icons(raidOne, false) == 0)
+assert(#reads == 0 and #icons(raidOne, false, true) == 0 and not ticker)
 local newRaidFrame = CreateFrame("Button", "CompactRaidFrame4", CompactRaidFrameContainer)
 newRaidFrame.frameType = "raid"
 auras.raid4 = { buffs = { aura(21) } }
@@ -857,14 +957,14 @@ assert(#newRaidFrame.children == 0)
 combat, restricted = false, false
 fire("PLAYER_REGEN_ENABLED")
 flush()
-assert(#icons(newRaidFrame, false) == 1)
-assert(#icons(raidOne, false) > 0)
+assert(#icons(newRaidFrame, false, true) == 2)
+assert(#icons(raidOne, false, true) > 0)
 controls.enabled:SetValue(false)
 flush()
-assert(#icons(raidOne, false) == 0 and #icons(newRaidFrame, false) == 0)
+assert(#icons(raidOne, false, true) == 0 and #icons(newRaidFrame, false, true) == 0 and not ticker)
 controls.enabled:SetValue(true)
 flush()
-assert(#icons(newRaidFrame, false) == 1)
+assert(#icons(newRaidFrame, false, true) == 2)
 
 -- A full roster reads just one affected member during ordinary aura changes.
 local fullRaid = {}
@@ -877,18 +977,19 @@ for index = 5, 40 do
     fullRaid[index] = member
 end
 flush()
-assert(#icons(fullRaid[40], false) == 1)
+assert(#icons(fullRaid[40], false, true) == 2)
 local framesBeforeUpdate = #created
 reads = {}
-auras.raid40.buffs[1].applications = 3
+auras.raid40.buffs = { intellect }
 fire("UNIT_AURA", "raid40")
 flush()
 assertAllReads("raid40", true)
-assert(#created == framesBeforeUpdate and icons(fullRaid[40], false)[1].count.text == 3)
+assert(#created == framesBeforeUpdate and #icons(fullRaid[40], false, true) == 1)
+assert(icons(fullRaid[40], false, true)[1].spellID == 21562)
 auras.raid40.buffs = {}
 fire("UNIT_AURA", "raid40")
 flush()
-assert(#icons(fullRaid[40], false) == 0)
+assert(#icons(fullRaid[40], false, true) == 2 and #icons(fullRaid[40], false) == 0)
 
 -- Returning to party and leaving it clears old raid and party data.
 raid = false
@@ -896,7 +997,7 @@ first:Show()
 second:Show()
 fire("GROUP_ROSTER_UPDATE")
 flush()
-assert(#icons(raidOne, false) == 0 and #icons(first, false) == 1)
+assert(#icons(raidOne, false, true) == 0 and #icons(first, false) == 1)
 grouped = false
 fire("GROUP_ROSTER_UPDATE")
 flush()
