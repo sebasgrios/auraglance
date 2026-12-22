@@ -7,7 +7,7 @@
 
 - [ ] 2.1 Export the approved eye artwork for the game client and declare its texture in the TOC.
 - [ ] 2.2 Include the texture in the reproducible ZIP and set the TOC and package version to `1.2.0`.
-- [ ] 2.3 Declare `## Category: Glance` in the packaged AuraGlance TOC and coordinate the matching category update in LootGlance.
+- [x] 2.3 Declare `## Category: Glance` in the packaged AuraGlance TOC and coordinate the matching category update in LootGlance. Both extracted candidate TOCs were checked in Cloud.
 
 ## 3. Validation
 

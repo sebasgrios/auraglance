@@ -4,6 +4,7 @@
 ## Notes-esES: Beneficios y disipaciones personales para World of Warcraft: Forever
 ## Notes-esMX: Beneficios y disipaciones personales para World of Warcraft: Forever
 ## Version: 1.1.0
+## Category: Glance
 ## SavedVariables: AuraGlanceDB
 
 Auras.lua

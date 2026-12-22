@@ -20,7 +20,7 @@ Active buff rows in portrait party frames use 16 × 16 UI unit icons with three 
 ## Install
 
 1. Extract the `AuraGlance` folder from the addon ZIP into Forever's `Interface/AddOns/` directory.
-2. Restart the game and enable **AuraGlance** in the AddOns list.
+2. Restart the game and enable **AuraGlance** under **Glance** in the AddOns list.
 3. Join a party or raid. Use the **Party** and **Raid** panels to choose which effects to display.
 
 AuraGlance requires no other addons. To build the ZIP, run `python3 scripts/package_addon.py` from the repository root. The archive is written to `dist/`.

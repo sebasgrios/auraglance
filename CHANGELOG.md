@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- List AuraGlance under **Glance** alongside LootGlance builds that use the same category.
+
 ## 1.1.0
 
 - Show missing learned party buffs in red at the top-right and personally dispellable debuffs in purple at the bottom-right of portrait party frames, matching the active buff icon size.
