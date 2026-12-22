@@ -19,7 +19,11 @@ The compact fixtures verify that only missing buffs and eligible debuffs appear,
 
 ## Actual Forever client
 
-The product owner confirmed the size and alignment of the portrait support icons in the 1.1.0 candidate. Keep the remaining scenarios open for real-client validation. Record the ZIP or commit, locale, UI scale, addons active, and the result of `/dump GetBuildInfo()` and `/dump WOW_PROJECT_ID`. Run with Lua error reporting enabled (`/console scriptErrors 1`). Record only anonymized unit tokens and relevant output.
+The product owner confirmed the size and alignment of the portrait support icons in the 1.1.0 candidate.
+
+The product owner accepted the Forever client validation for the 1.2.0 candidate after reviewing the AddOns list icon and the raid-style party indicators in Uldaman, including the combat follow-up. The candidate was built from `ab26a2079bf41d10461e62425e5d19c6ca3e0bb1`. Its ZIP SHA-256 is `4c46df4262214e788d4085aa209909345ed5e71df1f7683604f207de829f58fa`. [AuraGlance PR #15](https://github.com/sebasgrios/auraglance/pull/15)
+
+For future client checks, record the ZIP or commit, locale, UI scale, addons active, and the results of `/dump GetBuildInfo()` and `/dump WOW_PROJECT_ID`. Run with Lua error reporting enabled (`/console scriptErrors 1`). Record only anonymized unit tokens and relevant output.
 
 | Scenario | Expected evidence |
 | --- | --- |
