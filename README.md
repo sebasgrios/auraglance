@@ -17,7 +17,7 @@
 
 Active buff rows in portrait party frames use 16 × 16 UI unit icons with three units between their edges, based on the last visible member's scale. Stack count text uses half the icon height. A row moves beside its frame if it cannot fit below the bars. Dimmed icons in combat show the last displayed buffs when the client temporarily blocks the aura query. In compact frames, dispellable debuffs get the available space first.
 
-Red and purple icons pulse when Forever confirms that the appropriate buff or dispel spell is in range. With unknown range, the icons stay steady.
+Red and purple icons pulse when Forever confirms that the appropriate buff or dispel spell is in range. With unknown range, the icons stay steady. If an aura read is blocked in combat, a dimmed icon can show the last observed state for that member until live data returns.
 
 ## Install
 

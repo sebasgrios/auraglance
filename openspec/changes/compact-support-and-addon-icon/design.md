@@ -12,6 +12,8 @@ Keep the `HARMFUL|RAID` filter for debuff eligibility. For the purple pulse, use
 
 Reuse the shared range ticker for visible, range-checkable indicators. It tests spell range without reading auras or rebuilding the spell cache. Aura changes refresh the affected member's bindings. Stop stale pulses when an icon clears, the frame is hidden or reused, the spellbook changes, or the addon is disabled.
 
+When combat blocks a read, keep a previously visible reminder or dispel dimmed for the same observable member. A readable result takes precedence. Clear retained history on roster or spellbook changes and suppress range pulses, tooltips, counts and cooldowns on dimmed icons.
+
 ## AddOns list and package
 
 Use the first selected custom design, a gold eye with a purple iris and red glint. The [approved artwork](assets/auraglance-eye.png) is the source reference for the in-game texture. Convert it to a square power-of-two TGA for the client and declare it with `## IconTexture: Interface\AddOns\AuraGlance\Icon` in `AuraGlance.toc`. The pinned AddOns list reads that metadata and renders the texture at 20 × 20 UI units. Package the referenced texture alongside the TOC and Lua files and verify its installed path. The TOC and release candidate ZIP use version `1.2.0`. [Native AddOns list](https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_AddOnList/AddonList.lua#L388-L400)

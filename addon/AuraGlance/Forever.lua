@@ -227,6 +227,12 @@ local function refreshAll()
     requestFlush()
 end
 
+local function invalidateSupport()
+    for _, state in pairs(states) do
+        View.InvalidateSupport(state)
+    end
+end
+
 local function installHooks()
     if not hookedParty and PartyFrame and type(PartyFrame.Layout) == "function" then
         hooksecurefunc(PartyFrame, "Layout", function()
@@ -255,6 +261,7 @@ end
 
 local function refreshSpellbook()
     Auras.RefreshSpellbook()
+    invalidateSupport()
     refreshAll()
 end
 
@@ -316,6 +323,7 @@ driver:SetScript("OnEvent", function(_, event, unit)
         refreshSpellbook()
     else
         if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
+            invalidateSupport()
             discoverParty, discoverCompactParty = true, true
         end
         if event == "PLAYER_ENTERING_WORLD" then

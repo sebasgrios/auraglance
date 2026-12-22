@@ -4,7 +4,7 @@ local Auras = addon.Auras
 local View = {}
 addon.View = View
 
-local scratchAuras = {}
+local scratchAuras, scratchDimmed, previousMissing = {}, {}, {}
 local margin = 2
 local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
@@ -163,7 +163,7 @@ local function hideTooltip(icon)
 end
 
 local function showTooltip(icon)
-    if not GameTooltip or not icon.unit then
+    if not GameTooltip or not icon.unit or icon.retained then
         return
     end
     if icon.spellID and GameTooltip.SetSpellByID then
@@ -223,12 +223,17 @@ local function hideFrom(icons, first, last)
     end
 end
 
+function View.InvalidateSupport(state)
+    state.supportUnit, state.supportMember = nil, nil
+end
+
 function View.Clear(state)
     hideFrom(state.buffs, 1, state.visibleBuffs)
     hideFrom(state.debuffs, 1, state.visibleDebuffs)
     hideFrom(state.missingBuffs, 1, state.visibleMissingBuffs)
     state.visibleBuffs, state.visibleDebuffs, state.visibleMissingBuffs = 0, 0, 0
     state.buffMember = nil
+    View.InvalidateSupport(state)
     stopTickerIfIdle()
 end
 
@@ -258,19 +263,41 @@ local function positionIcon(icon, root, anchor, x, row)
     end
 end
 
-local function showIcon(root, icons, index, unit, aura, anchor, x, row)
+local function dimIcon(icon)
+    if not icon.retained then
+        icon.retained = true
+        icon:SetAlpha(0.65)
+        icon.count:SetText("")
+        clearDurationLabel(icon)
+        clearRange(icon)
+        icon.cooldown:Clear()
+        icon.cooldown:Hide()
+        hideTooltip(icon)
+        icon.auraID = nil
+    end
+end
+
+local function showIcon(root, icons, index, unit, aura, anchor, x, row, dimmed)
     local harmful, numeric = row.harmful, row.numeric
     local icon = icons[index]
     if not icon then
         icon = createIcon(root, harmful, row.borderColor)
         icons[index] = icon
     end
+    local spellID = row.borderColor == missingBuffBorder and aura.spellID or nil
+    if dimmed then
+        icon.unit, icon.spellID = unit, spellID
+        icon.texture:SetTexture(aura.icon)
+        dimIcon(icon)
+        positionIcon(icon, root, anchor, x, row)
+        icon:Show()
+        return
+    end
     if icon.retained then
         icon.retained = nil
         icon:SetAlpha(1)
     end
     local auraID = Auras.IsReadable(aura.auraInstanceID) and aura.auraInstanceID or nil
-    local spellID = row.borderColor == missingBuffBorder and aura.spellID or nil
     local dispelSpells = harmful and Auras.GetDispelSpells(aura.dispelName) or nil
     local rebound = icon.unit ~= unit or icon.auraID ~= auraID or icon.spellID ~= spellID
     local tooltipOwned = GameTooltip and GameTooltip:IsOwned(icon)
@@ -317,21 +344,11 @@ local function showIcon(root, icons, index, unit, aura, anchor, x, row)
     end
 end
 
-local function retainPartyBuffs(state, row, count)
-    count = math.min(count, state.visibleBuffs)
+local function retainIcons(state, icons, row, count, anchor)
     for index = 1, count do
-        local icon = state.buffs[index]
-        if not icon.retained then
-            icon.retained = true
-            icon:SetAlpha(0.65)
-            icon.count:SetText("")
-            clearDurationLabel(icon)
-            icon.cooldown:Clear()
-            icon.cooldown:Hide()
-            hideTooltip(icon)
-            icon.auraID = nil
-        end
-        positionIcon(icon, state.root, "TOPLEFT", state.slots[index], row)
+        local icon = icons[index]
+        dimIcon(icon)
+        positionIcon(icon, state.root, anchor, state.slots[index], row)
     end
     return count
 end
@@ -436,31 +453,43 @@ local function placeRow(state, unit, row)
     local harmful = row.harmful
     local icons, retained
     local partyBuffs = row.party and not harmful and not row.borderColor
-    if row.borderColor == missingBuffBorder then
-        count = Auras.CollectMissingPartyBuffs(unit, count, scratchAuras)
+    local missing = row.borderColor == missingBuffBorder
+    local anchor = row.party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "BOTTOMLEFT"
+    if missing then
         icons = state.missingBuffs
+        if state.canRetainSupport then
+            for index = 1, state.visibleMissingBuffs do
+                previousMissing[icons[index].spellID] = true
+            end
+        end
+        count = Auras.CollectMissingPartyBuffs(unit, count, scratchAuras, scratchDimmed, previousMissing)
+        for spellID in pairs(previousMissing) do
+            previousMissing[spellID] = nil
+        end
     else
         local filter = harmful and Auras.PersonalDispels or Auras.Helpful
         local slots, complete = count
         count, complete = Auras.Collect(unit, filter, slots, scratchAuras)
         icons = harmful and state.debuffs or state.buffs
         if partyBuffs then
-            local member = UnitGUID and UnitGUID(unit)
-            member = Auras.IsReadable(member) and member or nil
+            local member = row.member
             local visible = not complete and UnitIsVisible and UnitIsVisible(unit)
             if count == 0 and not complete and InCombatLockdown() and member and member == state.buffMember
                 and Auras.IsReadable(visible) and visible then
-                count, retained = retainPartyBuffs(state, row, slots), true
+                count, retained = retainIcons(state, icons, row, math.min(slots, state.visibleBuffs), anchor), true
             else
                 state.buffMember = count > 0 and member or nil
             end
+        elseif harmful and count == 0 and not complete and state.canRetainSupport then
+            count, retained = retainIcons(state, icons, row, math.min(slots, state.visibleDebuffs), anchor), true
         end
     end
-    local anchor = row.party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "BOTTOMLEFT"
     if not retained then
         for index = 1, count do
-            showIcon(state.root, icons, index, unit, scratchAuras[index], anchor, state.slots[index], row)
+            showIcon(state.root, icons, index, unit, scratchAuras[index], anchor, state.slots[index], row,
+                missing and scratchDimmed[index])
             scratchAuras[index] = nil
+            scratchDimmed[index] = nil
         end
     end
     if count > 0 and partyBuffs then
@@ -657,11 +686,19 @@ function View.Render(state, unit, options)
     end
 
     local scale = frame:GetEffectiveScale()
+    local member = UnitGUID and UnitGUID(unit)
+    member = Auras.IsReadable(member) and member or nil
+    -- Roster and spellbook events invalidate this history when the client hides the GUID.
+    local sameMember = state.supportUnit == unit
+        and (not member or not state.supportMember or member == state.supportMember)
+    state.canRetainSupport = sameMember and InCombatLockdown() and Auras.CanObserveMember(unit)
+    state.supportUnit, state.supportMember = unit, member or sameMember and state.supportMember or nil
     local numeric = state.kind == "party" and usesNumericPartyTimer(options)
     local buffCount, debuffCount, missingCount = 0, 0, 0
     state.blockerCount, state.blockedGeometry = 0, false
     local row = state.row or {}
     state.row = row
+    row.member = member
     row.numeric, row.harmful, row.party = numeric, false, false
     row.borderColor = nil
     row.frameLeft, row.frameRight = left, left + width

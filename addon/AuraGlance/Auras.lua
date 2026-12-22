@@ -141,13 +141,16 @@ local function isMissingBuff(unit, buff, checkSecrecy)
     local alternate = buff.alternateAuraID
     if checkSecrecy and (not isPublicSpellAura(checkSecrecy, buff.auraID)
         or alternate and not isPublicSpellAura(checkSecrecy, alternate)) then
-        return false
+        return nil
     end
 
     -- Different ranks can use different aura IDs while sharing their localized name.
     if buff.auraName then
         local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, unit, buff.auraName, Auras.Helpful)
-        if not ok or not Auras.IsReadable(aura) or aura ~= nil then
+        if not ok or not Auras.IsReadable(aura) then
+            return nil
+        end
+        if aura ~= nil then
             return false
         end
     end
@@ -160,30 +163,37 @@ local function isMissingBuff(unit, buff, checkSecrecy)
     if alternate and ok and Auras.IsReadable(aura) and aura == nil then
         ok, aura = pcall(read, unit, alternate)
     end
-    return ok and Auras.IsReadable(aura) and aura == nil
+    if ok and Auras.IsReadable(aura) then
+        return aura == nil
+    end
 end
 
-function Auras.CollectMissingPartyBuffs(unit, limit, result)
-    if limit <= 0 or not UnitIsVisible then
+function Auras.CanObserveMember(unit)
+    local visible = UnitIsVisible and UnitIsVisible(unit)
+    local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)
+    return Auras.IsReadable(visible) and visible and Auras.IsReadable(dead) and not dead
+end
+
+function Auras.CollectMissingPartyBuffs(unit, limit, result, dimmed, previous)
+    if limit <= 0 or not Auras.CanObserveMember(unit) then
         return 0
     end
     -- The overall predicate describes typical results. Use the spell-specific check when available.
     local checkSecrecy = C_Secrets and C_Secrets.ShouldSpellAuraBeSecret
-    if not checkSecrecy and C_Secrets and C_Secrets.ShouldAurasBeSecret
-        and C_Secrets.ShouldAurasBeSecret() then
-        return 0
-    end
-    local visible = UnitIsVisible(unit)
-    local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)
-    if not Auras.IsReadable(visible) or not visible or not Auras.IsReadable(dead) or dead then
-        return 0
-    end
+    local unavailable = not checkSecrecy and C_Secrets and C_Secrets.ShouldAurasBeSecret
+        and C_Secrets.ShouldAurasBeSecret()
 
     local count = 0
     for _, buff in ipairs(knownPartyBuffs) do
-        if isMissingBuff(unit, buff, checkSecrecy) then
+        local missing
+        if not unavailable then
+            missing = isMissingBuff(unit, buff, checkSecrecy)
+        end
+        local remembered = missing == nil and previous and previous[buff.spellID]
+        if missing or remembered then
             count = count + 1
             result[count] = buff
+            dimmed[count] = remembered
             if count == limit then break end
         end
     end

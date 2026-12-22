@@ -796,6 +796,43 @@ do
     auras.player.debuffs[1] = poison
     knownDispels[secret], secretSpells[1459] = nil, nil
 end
+
+-- A visible compact member keeps dimmed indicators if the live combat read stops.
+do
+    fire("UNIT_AURA", "player")
+    flush()
+    combat, unavailable.player, memberGuids.player = true, true, secret
+    fire("PLAYER_REGEN_DISABLED")
+    flush()
+    assert(icons(compact, false, true)[1] == compactBuff and compactBuff.alpha < 1)
+    assert(icons(compact, true)[1] == compactDispel and compactDispel.alpha < 1)
+    assert(not compactBuff.rangePulse:IsPlaying() and not compactDispel.rangePulse:IsPlaying() and not ticker)
+    assert(not compactDispel.cooldown:IsVisible() and compactDispel.count.text == "")
+    compactBuff.scripts.OnEnter(compactBuff)
+    assert(not GameTooltip.owner)
+
+    unavailable.player = nil
+    local debuffs = auras.player.debuffs
+    auras.player.buffs[2], auras.player.debuffs = intellect, {}
+    fire("UNIT_AURA", "player")
+    flush()
+    assert(#icons(compact, false, true) == 0 and #icons(compact, true) == 0)
+    auras.player.buffs[2], auras.player.debuffs = nil, debuffs
+    fire("UNIT_AURA", "player")
+    flush()
+    assert(compactBuff:IsVisible() and compactBuff.alpha == 1 and compactBuff.rangePulse:IsPlaying())
+    assert(compactDispel:IsVisible() and compactDispel.alpha == 1 and compactDispel.rangePulse:IsPlaying())
+
+    unavailable.player = true
+    fire("GROUP_ROSTER_UPDATE")
+    flush()
+    assert(#icons(compact, false, true) == 0 and #icons(compact, true) == 0)
+    combat, unavailable.player, memberGuids.player = false, nil, nil
+    fire("PLAYER_REGEN_ENABLED")
+    flush()
+    assert(compactBuff:IsVisible() and compactDispel:IsVisible())
+end
+
 compact.statusText.rect[1] = secret
 fire("UNIT_AURA", "player")
 flush()
@@ -968,7 +1005,8 @@ unavailable.raid1, unavailable.raid3 = true, true
 reads = {}
 fire("PLAYER_REGEN_DISABLED")
 flush()
-assert(#reads > 0 and #icons(raidOne, false, true) == 0 and not ticker)
+assert(#reads > 0 and #icons(raidOne, false, true) > 0 and not ticker)
+assert(icons(raidOne, false, true)[1].retained)
 local newRaidFrame = CreateFrame("Button", "CompactRaidFrame4", CompactRaidFrameContainer)
 newRaidFrame.frameType = "raid"
 auras.raid4 = { buffs = { aura(21) } }
