@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.2.0
+
+- Show missing-buff reminders and personally dispellable debuffs on raid and raid-style party frames. Standard party portraits keep their active-buff row.
+- Pulse purple debuff icons when the matching friendly dispel is in range. Compact red reminders use the same range cue as portrait reminders.
+- Keep support indicators visible in dungeons when Forever still provides the necessary aura data.
+- Dim the last observed support indicators in combat when their live data becomes unavailable for the same member.
+- Carry over the old Raid buff visibility setting to compact missing-buff reminders.
+- List AuraGlance under **Glance** with its gold eye icon in the native AddOns list.
+
 ## 1.1.0
 
 - Show missing learned party buffs in red at the top-right and personally dispellable debuffs in purple at the bottom-right of portrait party frames, matching the active buff icon size.

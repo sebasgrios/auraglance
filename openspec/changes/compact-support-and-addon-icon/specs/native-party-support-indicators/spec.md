@@ -36,3 +36,9 @@ AuraGlance SHALL fit informational indicators to available space on standard par
 - **WHEN** an aura is applied or removed, a frame is hidden or reused, or the addon is disabled
 - **THEN** the old range animation stops and the old range binding is cleared
 - **AND** the range ticker checks only currently visible range-checkable icons without querying auras
+
+#### Scenario: An aura read is unavailable in combat
+
+- **WHEN** a support indicator was displayed for an observable member and its live read is blocked in combat while the member's binding remains stable
+- **THEN** the last observed indicator may remain visible in a dimmed state without a range pulse, tooltip, count or cooldown
+- **AND** a readable result replaces or clears the dimmed indicator, and roster or spellbook changes invalidate the retained history

@@ -83,7 +83,7 @@ local function track(frame, kind)
     if not state then
         state = {
             native = frame, kind = kind, buffs = {}, debuffs = {}, slots = {}, blockers = {},
-            missingBuffs = kind == "party" and {} or nil,
+            missingBuffs = {},
             visibleBuffs = 0, visibleDebuffs = 0, visibleMissingBuffs = 0,
         }
         states[frame] = state
@@ -119,6 +119,11 @@ local function track(frame, kind)
 end
 
 local function trackCompact(frame)
+    local state = states[frame]
+    if state and state.unit and state.unit ~= getUnit(state) then
+        bindUnit(state, nil)
+        View.Clear(state)
+    end
     local parent = frame:GetParent()
     local name = frame:GetName()
     if parent == CompactPartyFrame and parent then
@@ -222,6 +227,12 @@ local function refreshAll()
     requestFlush()
 end
 
+local function invalidateSupport()
+    for _, state in pairs(states) do
+        View.InvalidateSupport(state)
+    end
+end
+
 local function installHooks()
     if not hookedParty and PartyFrame and type(PartyFrame.Layout) == "function" then
         hooksecurefunc(PartyFrame, "Layout", function()
@@ -236,22 +247,21 @@ local function installHooks()
     end
 end
 
-local function refreshUnit(unit, partyOnly)
+local function refreshUnit(unit)
     if not Auras.IsReadable(unit) then
         return
     end
     local bindings = byUnit[unit]
     if bindings then
         for state in pairs(bindings) do
-            if not partyOnly or state.kind == "party" then
-                queue(state)
-            end
+            queue(state)
         end
     end
 end
 
 local function refreshSpellbook()
-    Auras.RefreshPartyBuffs()
+    Auras.RefreshSpellbook()
+    invalidateSupport()
     refreshAll()
 end
 
@@ -259,7 +269,7 @@ local function initialize()
     AuraGlanceDB = addon.InitializeOptions(AuraGlanceDB)
     database = AuraGlanceDB
     addon.RegisterOptions(database, refreshAll)
-    Auras.RefreshPartyBuffs()
+    Auras.RefreshSpellbook()
     installHooks()
     if EventRegistry then
         EventRegistry:RegisterCallback("EditMode.Enter", refreshAll, driver)
@@ -295,13 +305,16 @@ driver:SetScript("OnEvent", function(_, event, unit)
             discoverParty, discoverCompactParty, discoverRaid = true, true, true
             requestFlush()
         end
-    elseif event == "UNIT_AURA" or event == "UNIT_NAME_UPDATE" or event == "UNIT_CONNECTION" then
+    elseif event == "UNIT_AURA" or event == "UNIT_NAME_UPDATE" or event == "UNIT_CONNECTION"
+        or event == "UNIT_PHASE" or event == "UNIT_IN_RANGE_UPDATE" or event == "UNIT_FLAGS" then
         refreshUnit(unit)
-    elseif event == "UNIT_PHASE" or event == "UNIT_IN_RANGE_UPDATE" or event == "UNIT_FLAGS" then
-        refreshUnit(unit, true)
     elseif event == "UNIT_PET" then
         discoverParty = true
-        requestFlush()
+        if Auras.IsReadable(unit) and unit == "player" then
+            refreshSpellbook()
+        else
+            requestFlush()
+        end
     elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
         if Auras.IsReadable(unit) and unit == "player" then
             refreshSpellbook()
@@ -310,10 +323,11 @@ driver:SetScript("OnEvent", function(_, event, unit)
         refreshSpellbook()
     else
         if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
+            invalidateSupport()
             discoverParty, discoverCompactParty = true, true
         end
         if event == "PLAYER_ENTERING_WORLD" then
-            Auras.RefreshPartyBuffs()
+            Auras.RefreshSpellbook()
             installHooks()
             discoverRaid = true
         end

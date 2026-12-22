@@ -4,7 +4,7 @@ local Auras = addon.Auras
 local View = {}
 addon.View = View
 
-local scratchAuras = {}
+local scratchAuras, scratchDimmed, previousMissing = {}, {}, {}
 local margin = 2
 local maxIconGap = 2
 local hasSecretValues = hasanysecretvalues
@@ -18,7 +18,7 @@ local layoutTolerance = 0.001
 local compactBuffGap = 1
 local compactBottomGap = 3
 local missingBuffBorder = { 0.9, 0.35, 0.35, 0.85 }
-local partyDispelBorder = { 0.68, 0.4, 0.92, 0.85 }
+local dispelBorder = { 0.68, 0.4, 0.92, 0.85 }
 local partyStyle = { gap = partyBarGap }
 local timedIcons, rangeIcons = {}, {}
 local iconTicker
@@ -57,9 +57,33 @@ local function stopRangePulse(icon)
     end
 end
 
+local function clearRange(icon)
+    if rangeIcons[icon] then
+        rangeIcons[icon] = nil
+        stopRangePulse(icon)
+    end
+    icon.dispelSpells = nil
+end
+
+local function spellInRange(spellID, unit)
+    local ok, inRange = pcall(C_Spell.IsSpellInRange, spellID, unit)
+    return ok and Auras.IsReadable(inRange) and inRange == true
+end
+
+local function matchingSpellInRange(icon)
+    if icon.spellID then
+        return spellInRange(icon.spellID, icon.unit)
+    end
+    for _, spellID in ipairs(icon.dispelSpells) do
+        if spellInRange(spellID, icon.unit) then
+            return true
+        end
+    end
+    return false
+end
+
 local function updateSpellRange(icon)
-    local ok, inRange = pcall(C_Spell.IsSpellInRange, icon.spellID, icon.unit)
-    if not ok or not Auras.IsReadable(inRange) or inRange ~= true then
+    if not matchingSpellInRange(icon) then
         stopRangePulse(icon)
         return
     end
@@ -93,7 +117,11 @@ local function tickIcons()
         end
     end
     for icon in pairs(rangeIcons) do
-        updateSpellRange(icon)
+        if icon:IsVisible() then
+            updateSpellRange(icon)
+        else
+            clearRange(icon)
+        end
     end
     stopTickerIfIdle()
 end
@@ -135,7 +163,7 @@ local function hideTooltip(icon)
 end
 
 local function showTooltip(icon)
-    if not GameTooltip or not icon.unit then
+    if not GameTooltip or not icon.unit or icon.retained then
         return
     end
     if icon.spellID and GameTooltip.SetSpellByID then
@@ -175,14 +203,12 @@ local function createIcon(parent, harmful, borderColor)
     frame.cooldown:SetHideCountdownNumbers(true)
     frame.count = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     frame.count:SetPoint("BOTTOMRIGHT", 0, 0)
-    if harmful or borderColor then
+    if borderColor then
         frame.border = frame:CreateTexture(nil, "OVERLAY")
         frame.border:SetTexture("Interface\\Buttons\\UI-Debuff-Overlays")
         frame.border:SetTexCoord(0.296875, 0.5703125, 0, 0.515625)
         frame.border:SetAllPoints()
-        if borderColor then
-            frame.border:SetVertexColor(unpack(borderColor))
-        end
+        frame.border:SetVertexColor(unpack(borderColor))
     end
     return frame
 end
@@ -191,13 +217,14 @@ local function hideFrom(icons, first, last)
     for index = first, last do
         local icon = icons[index]
         clearDurationLabel(icon)
-        if rangeIcons[icon] then
-            rangeIcons[icon] = nil
-            stopRangePulse(icon)
-        end
+        clearRange(icon)
         icon:Hide()
         icon.unit, icon.auraID, icon.spellID = nil, nil, nil
     end
+end
+
+function View.InvalidateSupport(state)
+    state.supportUnit, state.supportMember = nil, nil
 end
 
 function View.Clear(state)
@@ -206,6 +233,7 @@ function View.Clear(state)
     hideFrom(state.missingBuffs, 1, state.visibleMissingBuffs)
     state.visibleBuffs, state.visibleDebuffs, state.visibleMissingBuffs = 0, 0, 0
     state.buffMember = nil
+    View.InvalidateSupport(state)
     stopTickerIfIdle()
 end
 
@@ -235,22 +263,49 @@ local function positionIcon(icon, root, anchor, x, row)
     end
 end
 
-local function showIcon(root, icons, index, unit, aura, anchor, x, row)
+local function dimIcon(icon)
+    if not icon.retained then
+        icon.retained = true
+        icon:SetAlpha(0.65)
+        icon.count:SetText("")
+        clearDurationLabel(icon)
+        clearRange(icon)
+        icon.cooldown:Clear()
+        icon.cooldown:Hide()
+        hideTooltip(icon)
+        icon.auraID = nil
+    end
+end
+
+local function showIcon(root, icons, index, unit, aura, anchor, x, row, dimmed)
     local harmful, numeric = row.harmful, row.numeric
     local icon = icons[index]
     if not icon then
         icon = createIcon(root, harmful, row.borderColor)
         icons[index] = icon
     end
+    local spellID = row.borderColor == missingBuffBorder and aura.spellID or nil
+    if dimmed then
+        icon.unit, icon.spellID = unit, spellID
+        icon.texture:SetTexture(aura.icon)
+        dimIcon(icon)
+        positionIcon(icon, root, anchor, x, row)
+        icon:Show()
+        return
+    end
     if icon.retained then
         icon.retained = nil
         icon:SetAlpha(1)
     end
     local auraID = Auras.IsReadable(aura.auraInstanceID) and aura.auraInstanceID or nil
-    local spellID = row.borderColor == missingBuffBorder and aura.spellID or nil
+    local dispelSpells = harmful and Auras.GetDispelSpells(aura.dispelName) or nil
+    local rebound = icon.unit ~= unit or icon.auraID ~= auraID or icon.spellID ~= spellID
     local tooltipOwned = GameTooltip and GameTooltip:IsOwned(icon)
-    if tooltipOwned and (icon.unit ~= unit or icon.auraID ~= auraID or icon.spellID ~= spellID) then
+    if tooltipOwned and rebound then
         hideTooltip(icon)
+    end
+    if rebound or icon.dispelSpells ~= dispelSpells then
+        clearRange(icon)
     end
     icon.unit, icon.auraID, icon.spellID = unit, auraID, spellID
     icon.texture:SetTexture(aura.icon)
@@ -275,20 +330,11 @@ local function showIcon(root, icons, index, unit, aura, anchor, x, row)
         icon.cooldown:Clear()
         icon.cooldown:Hide()
     end
-    if icon.border and not row.borderColor then
-        local dispel = Auras.IsReadable(aura.dispelName) and aura.dispelName or nil
-        local color = dispel and DebuffTypeColor and DebuffTypeColor[dispel]
-        if AuraUtil and AuraUtil.SetAuraBorderColor then
-            AuraUtil.SetAuraBorderColor(icon.border, dispel)
-        elseif color then
-            icon.border:SetVertexColor(color.r, color.g, color.b)
-        else
-            icon.border:SetVertexColor(0.8, 0, 0)
-        end
-    end
     positionIcon(icon, root, anchor, x, row)
     icon:Show()
-    if spellID and C_Spell and C_Spell.IsSpellInRange and C_Timer.NewTicker and icon.CreateAnimationGroup then
+    if (spellID or dispelSpells) and C_Spell and C_Spell.IsSpellInRange
+        and C_Timer.NewTicker and icon.CreateAnimationGroup and icon:IsVisible() then
+        icon.dispelSpells = dispelSpells
         rangeIcons[icon] = true
         updateSpellRange(icon)
         startTickerIfNeeded()
@@ -298,21 +344,11 @@ local function showIcon(root, icons, index, unit, aura, anchor, x, row)
     end
 end
 
-local function retainPartyBuffs(state, row, count)
-    count = math.min(count, state.visibleBuffs)
+local function retainIcons(state, icons, row, count, anchor)
     for index = 1, count do
-        local icon = state.buffs[index]
-        if not icon.retained then
-            icon.retained = true
-            icon:SetAlpha(0.65)
-            icon.count:SetText("")
-            clearDurationLabel(icon)
-            icon.cooldown:Clear()
-            icon.cooldown:Hide()
-            hideTooltip(icon)
-            icon.auraID = nil
-        end
-        positionIcon(icon, state.root, "TOPLEFT", state.slots[index], row)
+        local icon = icons[index]
+        dimIcon(icon)
+        positionIcon(icon, state.root, anchor, state.slots[index], row)
     end
     return count
 end
@@ -395,8 +431,8 @@ local function placeRow(state, unit, row)
     local size = row.size
     local labelHeight = row.numeric and durationFontSize or 0
     local cellWidth = size
-    if not row.harmful and not row.borderColor then
-        cellWidth = row.party and row.cellWidth or size + compactBuffGap
+    if row.party and not row.harmful and not row.borderColor then
+        cellWidth = row.cellWidth
     end
     local side = (cellWidth - size) / 2
     local step = cellWidth + row.spacing
@@ -417,31 +453,43 @@ local function placeRow(state, unit, row)
     local harmful = row.harmful
     local icons, retained
     local partyBuffs = row.party and not harmful and not row.borderColor
-    if row.borderColor == missingBuffBorder then
-        count = Auras.CollectMissingPartyBuffs(unit, count, scratchAuras)
+    local missing = row.borderColor == missingBuffBorder
+    local anchor = row.party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "BOTTOMLEFT"
+    if missing then
         icons = state.missingBuffs
+        if state.canRetainSupport then
+            for index = 1, state.visibleMissingBuffs do
+                previousMissing[icons[index].spellID] = true
+            end
+        end
+        count = Auras.CollectMissingPartyBuffs(unit, count, scratchAuras, scratchDimmed, previousMissing)
+        for spellID in pairs(previousMissing) do
+            previousMissing[spellID] = nil
+        end
     else
         local filter = harmful and Auras.PersonalDispels or Auras.Helpful
         local slots, complete = count
-        count, complete = Auras.Collect(unit, filter, slots, scratchAuras, partyBuffs)
+        count, complete = Auras.Collect(unit, filter, slots, scratchAuras)
         icons = harmful and state.debuffs or state.buffs
         if partyBuffs then
-            local member = UnitGUID and UnitGUID(unit)
-            member = Auras.IsReadable(member) and member or nil
+            local member = row.member
             local visible = not complete and UnitIsVisible and UnitIsVisible(unit)
             if count == 0 and not complete and InCombatLockdown() and member and member == state.buffMember
                 and Auras.IsReadable(visible) and visible then
-                count, retained = retainPartyBuffs(state, row, slots), true
+                count, retained = retainIcons(state, icons, row, math.min(slots, state.visibleBuffs), anchor), true
             else
                 state.buffMember = count > 0 and member or nil
             end
+        elseif harmful and count == 0 and not complete and state.canRetainSupport then
+            count, retained = retainIcons(state, icons, row, math.min(slots, state.visibleDebuffs), anchor), true
         end
     end
-    local anchor = row.party and "TOPLEFT" or harmful and "BOTTOMRIGHT" or "BOTTOMLEFT"
     if not retained then
         for index = 1, count do
-            showIcon(state.root, icons, index, unit, scratchAuras[index], anchor, state.slots[index], row)
+            showIcon(state.root, icons, index, unit, scratchAuras[index], anchor, state.slots[index], row,
+                missing and scratchDimmed[index])
             scratchAuras[index] = nil
+            scratchDimmed[index] = nil
         end
     end
     if count > 0 and partyBuffs then
@@ -609,7 +657,7 @@ local function placePartySupportRows(state, unit, row, options, bottom, width, h
 
     local dispelCount, missingCount = 0, 0
     if lowerBottom >= 0 and lowerBottom + size <= screenTop then
-        row.harmful, row.borderColor = true, partyDispelBorder
+        row.harmful, row.borderColor = true, dispelBorder
         row.bottom, row.dy = lowerBottom, lowerBottom + size - frameTop
         dispelCount = placeRow(state, unit, row)
     end
@@ -638,11 +686,19 @@ function View.Render(state, unit, options)
     end
 
     local scale = frame:GetEffectiveScale()
+    local member = UnitGUID and UnitGUID(unit)
+    member = Auras.IsReadable(member) and member or nil
+    -- Roster and spellbook events invalidate this history when the client hides the GUID.
+    local sameMember = state.supportUnit == unit
+        and (not member or not state.supportMember or member == state.supportMember)
+    state.canRetainSupport = sameMember and InCombatLockdown() and Auras.CanObserveMember(unit)
+    state.supportUnit, state.supportMember = unit, member or sameMember and state.supportMember or nil
     local numeric = state.kind == "party" and usesNumericPartyTimer(options)
     local buffCount, debuffCount, missingCount = 0, 0, 0
     state.blockerCount, state.blockedGeometry = 0, false
     local row = state.row or {}
     state.row = row
+    row.member = member
     row.numeric, row.harmful, row.party = numeric, false, false
     row.borderColor = nil
     row.frameLeft, row.frameRight = left, left + width
@@ -675,6 +731,7 @@ function View.Render(state, unit, options)
             debuffSize = math.min(debuffSize, maxCompactIconSize)
             if debuffSize > 0 and debuffSize + offset + margin <= height then
                 row.harmful, row.size, row.spacing = true, debuffSize, debuffSpacing
+                row.borderColor = dispelBorder
                 debuffCount = placeRow(state, unit, row)
                 if debuffCount > 0 then
                     -- Reserve through the left edge of the last visible dispel icon.
@@ -682,9 +739,10 @@ function View.Render(state, unit, options)
                 end
             end
         end
-        if options.raidBuffs and buffSize > 0 and buffSize + offset + margin <= height then
-            row.harmful, row.size, row.spacing = false, buffSize, 0
-            buffCount = placeRow(state, unit, row)
+        if options.raidBuffs and Auras.HasKnownPartyBuffs() and buffSize > 0 and buffSize + offset + margin <= height then
+            row.harmful, row.size, row.spacing = false, buffSize, compactBuffGap
+            row.borderColor = missingBuffBorder
+            missingCount = placeRow(state, unit, row)
         end
     end
     hideFrom(state.buffs, buffCount + 1, state.visibleBuffs)
