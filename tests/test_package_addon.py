@@ -32,6 +32,10 @@ class AddonPackageTests(unittest.TestCase):
                 self.assertEqual(icon[2], 2)  # Uncompressed true-color image.
                 self.assertEqual(unpack_from("<HHB", icon, 12), (64, 64, 32))
                 self.assertEqual(len(icon), 18 + 64 * 64 * 4)
+                self.assertEqual(icon[17] & 0x0F, 8)
+                alpha = icon[21::4]
+                rows, columns = zip(*(divmod(index, 64) for index, opacity in enumerate(alpha) if opacity))
+                self.assertEqual((min(rows), max(rows), min(columns), max(columns)), (3, 60, 3, 60))
             first = artifact.read_bytes()
             self.assertEqual(first, build(source, output).read_bytes())
 
