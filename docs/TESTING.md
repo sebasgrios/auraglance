@@ -15,7 +15,7 @@ The check runs OpenSpec in strict mode, Python packaging tests, Lua 5.1 syntax c
 
 The portrait support fixture checks matched red and purple borders, the active buff icon size, alignment with the name and bars, health-only layout, native spell tooltips, a differently ranked Arcane Intellect from another caster, omitted alerts for invisible or unreadable members, personal dispel capability changes and reuse after the indicators are restored. It checks that range changes start and stop the native pulse without aura reads and that applying the buff clears the icon. An aura event does not rescan the spellbook or another member.
 
-The compact fixtures verify that only missing buffs and eligible debuffs appear, that dispels reserve space first and that the saved Raid visibility options still apply. The shared range checks cover matching and unrelated spells, a spell override, an added talent effect, pet changes, secret or invalid range and aura removal. They assert that the ticker skips hidden indicators and performs no aura or spellbook reads.
+The compact fixtures verify that only missing buffs and eligible debuffs appear, that dispels reserve space first and that the saved Raid visibility options still apply. They simulate a generally restricted dungeon with public spell checks and a personal dispel whose texture can be drawn while its details remain secret. The shared range checks cover matching and unrelated spells, a spell override, an added talent effect, pet changes, secret or invalid range and aura removal. They assert that the ticker skips hidden indicators and performs no aura or spellbook reads.
 
 ## Actual Forever client
 
@@ -24,6 +24,7 @@ The product owner confirmed the size and alignment of the portrait support icons
 | Scenario | Expected evidence |
 | --- | --- |
 | Solo, 2–5 player party, pets, raid-style party | Correct visibility. In stacked portrait frames, check the shared 16 × 16 icon size, horizontal spacing and gap below the bars for every member. Check both duration modes. A row may move beside the frame if it cannot fit below at that size. In compact mode, check the rows inside each frame. No overlap with the next member, pet or native aura row. |
+| Raid-style party in a dungeon | In Uldaman, check for the red Arcane Intellect reminder on a nearby member who lacks the buff. Check for a purple icon when a member has a Curse the mage can remove. Compare out of combat and in combat. Applying the buff or removing the Curse should clear the corresponding icon. |
 | 10, 20 and full raids, subgroup layouts, role sorting | Red missing-buff reminders and purple dispels appear for the correct members. Dispel icons get space first and retain their circular cooldown. Check frame reuse and compare all native aura layouts for corner conflicts. Confirm pets and flagged duplicates stay clear. |
 | Joins, leaves, disconnect, death, out of range, party-to-raid and back | No stale icons or tooltips. Native availability and range presentation remains in effect. |
 | Buff application, stacked refresh, expiration and removal | Native icon, stack, timer and tooltip follow the current instance. Check that the smaller one- and two-digit stack counts remain readable in portrait buffs. |

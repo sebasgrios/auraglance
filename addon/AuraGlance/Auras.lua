@@ -46,11 +46,6 @@ function Auras.IsAvailable()
     return C_UnitAuras and type(C_UnitAuras.GetAuraDataByIndex) == "function"
 end
 
-local function canReadAuras()
-    local restricted = C_Secrets and C_Secrets.ShouldAurasBeSecret
-    return not (restricted and restricted())
-end
-
 local function refreshPartyBuffs(isKnown)
     local getTexture = C_Spell and C_Spell.GetSpellTexture
     local getName = C_Spell and C_Spell.GetSpellName
@@ -137,9 +132,15 @@ function Auras.HasKnownPartyBuffs()
     return #knownPartyBuffs > 0
 end
 
-local function isMissingBuff(unit, buff, isSecret)
+local function isPublicSpellAura(check, spellID)
+    local ok, secret = pcall(check, spellID)
+    return ok and Auras.IsReadable(secret) and secret == false
+end
+
+local function isMissingBuff(unit, buff, checkSecrecy)
     local alternate = buff.alternateAuraID
-    if isSecret and (isSecret(buff.auraID) or alternate and isSecret(alternate)) then
+    if checkSecrecy and (not isPublicSpellAura(checkSecrecy, buff.auraID)
+        or alternate and not isPublicSpellAura(checkSecrecy, alternate)) then
         return false
     end
 
@@ -163,7 +164,13 @@ local function isMissingBuff(unit, buff, isSecret)
 end
 
 function Auras.CollectMissingPartyBuffs(unit, limit, result)
-    if limit <= 0 or not (UnitIsVisible and canReadAuras()) then
+    if limit <= 0 or not UnitIsVisible then
+        return 0
+    end
+    -- The overall predicate describes typical results. Use the spell-specific check when available.
+    local checkSecrecy = C_Secrets and C_Secrets.ShouldSpellAuraBeSecret
+    if not checkSecrecy and C_Secrets and C_Secrets.ShouldAurasBeSecret
+        and C_Secrets.ShouldAurasBeSecret() then
         return 0
     end
     local visible = UnitIsVisible(unit)
@@ -173,9 +180,8 @@ function Auras.CollectMissingPartyBuffs(unit, limit, result)
     end
 
     local count = 0
-    local isSecret = C_Secrets and C_Secrets.ShouldSpellAuraBeSecret
     for _, buff in ipairs(knownPartyBuffs) do
-        if isMissingBuff(unit, buff, isSecret) then
+        if isMissingBuff(unit, buff, checkSecrecy) then
             count = count + 1
             result[count] = buff
             if count == limit then break end
@@ -184,9 +190,9 @@ function Auras.CollectMissingPartyBuffs(unit, limit, result)
     return count
 end
 
-function Auras.Collect(unit, filter, limit, result, partyBuffs)
+function Auras.Collect(unit, filter, limit, result)
     local count, complete = 0, true
-    if limit > 0 and (partyBuffs or canReadAuras()) then
+    if limit > 0 then
         local read = C_UnitAuras.GetAuraDataByIndex
         local index = 1
         while count < limit do
@@ -198,8 +204,7 @@ function Auras.Collect(unit, filter, limit, result, partyBuffs)
             if not aura then break end
             -- SetTexture accepts secret texture handles without exposing their values to Lua.
             local icon = aura.icon
-            local readable = Auras.IsReadable(icon)
-            if readable and icon or partyBuffs and not readable then
+            if not Auras.IsReadable(icon) or icon then
                 count = count + 1
                 result[count] = aura
             end

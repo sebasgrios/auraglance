@@ -442,7 +442,7 @@ local function placeRow(state, unit, row)
     else
         local filter = harmful and Auras.PersonalDispels or Auras.Helpful
         local slots, complete = count
-        count, complete = Auras.Collect(unit, filter, slots, scratchAuras, partyBuffs)
+        count, complete = Auras.Collect(unit, filter, slots, scratchAuras)
         icons = harmful and state.debuffs or state.buffs
         if partyBuffs then
             local member = UnitGUID and UnitGUID(unit)

@@ -127,7 +127,7 @@ C_Timer = {
 }
 C_Secrets = {
     ShouldAurasBeSecret = function() return restricted end,
-    ShouldSpellAuraBeSecret = function(spellID) return secretSpells[spellID] end,
+    ShouldSpellAuraBeSecret = function(spellID) return secretSpells[spellID] == true end,
 }
 Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 } }
 C_SpellBook = {
@@ -748,7 +748,8 @@ auras.party1.debuffs = nil
 fire("SPELLS_CHANGED")
 flush()
 
--- Raid-style party frames use raid options, including the personal dispel filter.
+-- A generally restricted dungeon can still expose a public buff check and personal dispels.
+restricted = true
 PartyFrame.children[2].visible = false
 first:Hide()
 CompactPartyFrame = lateCompactPartyFrame
@@ -776,6 +777,25 @@ assert(compactBuff.rangePulse:IsPlaying() and compactDispel.rangePulse:IsPlaying
 assert(compactBuff.point[5] == 3 and compactDispel.point[5] == 3)
 assert(compactBuff:GetWidth() == 14 and compactDispel:GetWidth() == 14)
 assert(compactBuff.point[4] == 2 and compactDispel.point[4] == -2)
+do
+    local poison = auras.player.debuffs[1]
+    auras.player.debuffs[1] = { icon = secret, dispelName = secret, auraInstanceID = secret,
+        expirationTime = secret, duration = secret, applications = secret }
+    knownDispels[secret], secretSpells[1459] = true, true
+    reads = {}
+    fire("UNIT_AURA", "player")
+    flush()
+    assertAllReads("player", true)
+    for _, read in ipairs(reads) do assert(read[2] == "HARMFUL|RAID") end
+    assert(#icons(compact, false, true) == 0 and not compactBuff.rangePulse:IsPlaying())
+    assert(icons(compact, true)[1] == compactDispel and compactDispel.texture.art == secret)
+    assert(not compactDispel.rangePulse:IsPlaying() and not compactDispel.cooldown:IsVisible())
+    assert(not compactDispel.auraID and compactDispel.count.text == "")
+    compactDispel.scripts.OnEnter(compactDispel)
+    assert(not GameTooltip.owner)
+    auras.player.debuffs[1] = poison
+    knownDispels[secret], secretSpells[1459] = nil, nil
+end
 compact.statusText.rect[1] = secret
 fire("UNIT_AURA", "player")
 flush()
@@ -839,6 +859,7 @@ assert(#icons(compact, false, true) == 1 and compactBuff.point[5] == 3)
 controls.raidDispels:SetValue(true)
 controls.numericIndicator:SetValue(false)
 controls.partyBuffs:SetValue(true)
+restricted = false
 
 -- Conversion and personal dispels. Other categories are excluded by the native filter.
 raid = true
@@ -943,10 +964,11 @@ assert(#icons(raidTwo, false, true) == 0)
 unavailable.raid3 = nil
 
 combat, restricted = true, true
+unavailable.raid1, unavailable.raid3 = true, true
 reads = {}
 fire("PLAYER_REGEN_DISABLED")
 flush()
-assert(#reads == 0 and #icons(raidOne, false, true) == 0 and not ticker)
+assert(#reads > 0 and #icons(raidOne, false, true) == 0 and not ticker)
 local newRaidFrame = CreateFrame("Button", "CompactRaidFrame4", CompactRaidFrameContainer)
 newRaidFrame.frameType = "raid"
 auras.raid4 = { buffs = { aura(21) } }
@@ -955,6 +977,7 @@ flush()
 assert(#newRaidFrame.children == 0)
 
 combat, restricted = false, false
+unavailable.raid1, unavailable.raid3 = nil, nil
 fire("PLAYER_REGEN_ENABLED")
 flush()
 assert(#icons(newRaidFrame, false, true) == 2)
